@@ -243,7 +243,19 @@ pub fn get_pii_type(text: &str) -> Option<String> {
     None
 }
 
+/// The type named by a placeholder that [`remove_pii`] left in `text`, if any.
+fn redacted_pii_type(text: &str) -> Option<String> {
+    PII_PATTERNS
+        .iter()
+        .map(|(_, pii_type)| *pii_type)
+        .find(|pii_type| text.contains(&format!("[{pii_type}]")))
+        .map(str::to_string)
+}
+
 /// Detect PII regions from OCR text_json output with bounding boxes.
+///
+/// A box that is already redacted counts too, because the picture still shows
+/// the original text.
 ///
 /// The text_json is expected to contain entries with:
 /// - "text": the recognized text
@@ -272,8 +284,7 @@ pub fn detect_pii_regions(
             None => continue,
         };
 
-        // Check if this text contains PII
-        let pii_type = match get_pii_type(text) {
+        let pii_type = match get_pii_type(text).or_else(|| redacted_pii_type(text)) {
             Some(t) => t,
             None => continue,
         };
@@ -476,6 +487,37 @@ mod tests {
 
         let regions = detect_pii_regions(&text_json, 1920, 1080);
         assert!(regions.is_empty());
+    }
+
+    /// Stored OCR boxes are already redacted when PII removal is on, and the
+    /// picture they came from is not.
+    #[test]
+    fn redacted_boxes_still_mark_their_place_in_the_picture() {
+        let boxes: Vec<_> = [
+            "user@example.com",
+            "1234-5678-9012-3456",
+            "password: hunter2",
+            "nothing private",
+        ]
+        .into_iter()
+        .map(|text| {
+            HashMap::from(
+                [
+                    ("text", text),
+                    ("left", "0.1"),
+                    ("top", "0.2"),
+                    ("width", "0.3"),
+                    ("height", "0.05"),
+                ]
+                .map(|(key, value)| (key.to_string(), value.to_string())),
+            )
+        })
+        .collect();
+
+        let regions = detect_pii_regions(&boxes, 1920, 1080);
+        assert_eq!(regions.len(), 3);
+        let redacted = remove_pii_from_text_json(&boxes);
+        assert_eq!(detect_pii_regions(&redacted, 1920, 1080), regions);
     }
 
     #[test]
