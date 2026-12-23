@@ -16,7 +16,9 @@
 //! cron — doesn't matter to this crate).
 
 pub mod paired_capture;
+mod redact;
 
 pub use paired_capture::{
-    paired_capture, redact_ocr, walk_accessibility_tree, CaptureContext, PairedCaptureResult,
+    paired_capture, walk_accessibility_tree, CaptureContext, PairedCaptureResult,
 };
+pub use redact::redact_ocr;
