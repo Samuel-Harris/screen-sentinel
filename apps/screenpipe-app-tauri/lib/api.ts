@@ -63,7 +63,7 @@ function installLocalFetchInterceptor(): void {
     if (
       _authEnabled &&
       _apiKey &&
-      (url.includes(`localhost:${_port}`) || url.includes(`127.0.0.1:${_port}`))
+      isLocalApiUrl(url)
     ) {
       const headers = new Headers(init?.headers);
       if (!headers.has("Authorization")) {
@@ -218,7 +218,7 @@ export function appendAuthToken(url: string): string {
  *
  * - Resolves paths relative to the configured base URL
  * - Auto-injects auth header when API auth is enabled
- * - Passes through full URLs unchanged (for remote device access)
+ * - Passes through full URLs unchanged, with the key only when they are local
  * - Waits for IPC config on first call (typically already resolved)
  */
 export async function localFetch(
@@ -232,7 +232,7 @@ export async function localFetch(
     : `${getApiBaseUrl()}${path.startsWith("/") ? path : `/${path}`}`;
 
   const fetchWithCurrentAuth = () => {
-    if (_authEnabled && _apiKey) {
+    if (_authEnabled && _apiKey && isLocalApiUrl(url)) {
       const headers = new Headers(init?.headers);
       if (!headers.has("Authorization")) {
         headers.set("Authorization", `Bearer ${_apiKey}`);
@@ -251,6 +251,15 @@ export async function localFetch(
   return response;
 }
 
-function isLocalApiUrl(url: string): boolean {
-  return url.includes(`localhost:${_port}`) || url.includes(`127.0.0.1:${_port}`);
+/** True when `url` is an absolute URL whose host and port are the local API's. */
+export function isLocalApiUrl(url: string): boolean {
+  try {
+    const { hostname, port } = new URL(url);
+    return (
+      (hostname === "localhost" || hostname === "127.0.0.1") &&
+      port === new URL(getApiBaseUrl()).port
+    );
+  } catch {
+    return false;
+  }
 }

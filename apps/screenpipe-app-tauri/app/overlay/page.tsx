@@ -22,13 +22,10 @@ import { ModelDownloadTracker } from "@/components/model-download-tracker";
 import Timeline from "@/components/rewind/timeline";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
-import { RefreshCw, AlertTriangle, WifiOff, Upload, Loader, Check, Calendar, X } from "lucide-react";
-import { useFeedbackStore } from "@/lib/stores/feedback-store";
+import { RefreshCw, AlertTriangle, WifiOff, FolderOpen, Calendar, X } from "lucide-react";
+import { openLogsFolder } from "@/lib/utils/open-logs-folder";
 
 import { open as openUrl } from "@tauri-apps/plugin-shell";
-import { readTextFile } from "@tauri-apps/plugin-fs";
-import { getVersion } from "@tauri-apps/api/app";
-import { version as osVersion, platform as osPlatform } from "@tauri-apps/plugin-os";
 import { PermissionButtons } from "@/components/status/permission-buttons";
 import { PermissionBanner } from "@/components/status/permission-banner";
 import { usePlatform } from "@/lib/hooks/use-platform";
@@ -43,7 +40,6 @@ function TimelineErrorFallback({
   error: Error | null;
   onRetry: () => void;
 }) {
-  const openFeedback = useFeedbackStore((s) => s.openFeedback);
   return (
     <div className="flex items-center justify-center h-screen bg-background">
       <div className="text-center space-y-4 max-w-md">
@@ -56,9 +52,9 @@ function TimelineErrorFallback({
           </Button>
           <Button
             variant="outline"
-            onClick={() => openFeedback(`Timeline crashed: ${error?.message || "unknown error"}`)}
+            onClick={openLogsFolder}
           >
-            report crash
+            open logs
           </Button>
         </div>
       </div>
@@ -97,15 +93,12 @@ class TimelineErrorBoundary extends React.Component<
 }
 
 export default function OverlayPage() {
-  const { settings, updateSettings, loadUser, reloadStore, isSettingsLoaded, loadingError } = useSettings();
+  const { updateSettings, loadUser, reloadStore, isSettingsLoaded, loadingError } = useSettings();
   const { toast } = useToast();
-  const openFeedback = useFeedbackStore((s) => s.openFeedback);
   const { onboardingData } = useOnboarding();
   const { isServerDown, isLoading: isHealthLoading } = useHealthCheck();
   const { isMac } = usePlatform();
   const [isRestarting, setIsRestarting] = useState(false);
-  const [isSendingLogs, setIsSendingLogs] = useState(false);
-  const [logsSent, setLogsSent] = useState(false);
   const isProcessingRef = useRef(false);
   
   // Optimistic UI: track if user has any data (cached or live)
@@ -172,60 +165,6 @@ export default function OverlayPage() {
     }
   }, [onboardingData.isCompleted]);
 
-  const sendLogs = async () => {
-    setIsSendingLogs(true);
-    try {
-      const BASE_URL = "https://screenpi.pe";
-      const machineId = localStorage?.getItem("machineId") || crypto.randomUUID();
-      try { localStorage?.setItem("machineId", machineId); } catch {}
-      const identifier = settings.user?.id || machineId;
-      const type = settings.user?.id ? "user" : "machine";
-      const logFilesResult = await commands.getLogFiles();
-      if (logFilesResult.status !== "ok") throw new Error("Failed to get log files");
-      const logFiles = logFilesResult.data.slice(0, 3);
-      const MAX_LOG_SIZE = 50 * 1024;
-      const logContents = await Promise.all(
-        logFiles.map(async (file) => {
-          try {
-            const content = await readTextFile(file.path);
-            const truncated = content.length > MAX_LOG_SIZE
-              ? `... [truncated] ...\n` + content.slice(-MAX_LOG_SIZE)
-              : content;
-            return { name: file.name, content: truncated };
-          } catch {
-            return { name: file.name, content: "[Error reading file]" };
-          }
-        })
-      );
-      const signedRes = await fetch(`${BASE_URL}/api/logs`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ identifier, type }),
-      });
-      const { data: { signedUrl, path } } = await signedRes.json();
-      const consoleLog = (localStorage?.getItem("console_logs") || "").slice(-50000);
-      const combinedLogs = logContents
-        .map((log) => `\n=== ${log.name} ===\n${log.content}`)
-        .join("\n\n") +
-        "\n\n=== Browser Console Logs ===\n" + consoleLog +
-        "\n\n=== Server Not Active ===\nServer not active - user submitted logs";
-      await fetch(signedUrl, { method: "PUT", body: combinedLogs, headers: { "Content-Type": "text/plain" } });
-      const os = osPlatform();
-      const os_version = osVersion();
-      const app_version = await getVersion();
-      await fetch(`${BASE_URL}/api/logs/confirm`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ path, identifier, type, os, os_version, app_version, feedback_text: "Server not active - user submitted logs" }),
-      });
-      setLogsSent(true);
-    } catch (err) {
-      console.error("Failed to send logs:", err);
-    } finally {
-      setIsSendingLogs(false);
-    }
-  };
-
   const openBookingLink = () => {
     openUrl("https://cal.com/team/screenpipe/chat");
   };
@@ -269,9 +208,9 @@ export default function OverlayPage() {
             <button
               type="button"
               className="underline underline-offset-2 text-inherit opacity-80 hover:opacity-100"
-              onClick={() => openFeedback(`Server restart failed: ${error instanceof Error ? error.message : String(error)}`)}
+              onClick={openLogsFolder}
             >
-              report issue
+              open logs
             </button>
           </span>
         ),
@@ -397,18 +336,11 @@ export default function OverlayPage() {
                   <Button
                     variant="outline"
                     size="sm"
-                    onClick={sendLogs}
-                    disabled={isSendingLogs || logsSent}
+                    onClick={openLogsFolder}
                     className="text-muted-foreground"
                   >
-                    {logsSent ? (
-                      <Check className="h-4 w-4 mr-1.5" />
-                    ) : isSendingLogs ? (
-                      <Loader className="h-4 w-4 mr-1.5 animate-spin" />
-                    ) : (
-                      <Upload className="h-4 w-4 mr-1.5" />
-                    )}
-                    {logsSent ? "logs sent" : isSendingLogs ? "sending..." : "send logs"}
+                    <FolderOpen className="h-4 w-4 mr-1.5" />
+                    open logs
                   </Button>
                   <Button
                     variant="outline"

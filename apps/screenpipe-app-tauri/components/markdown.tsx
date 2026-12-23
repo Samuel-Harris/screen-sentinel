@@ -7,6 +7,7 @@ import { commands } from "@/lib/utils/tauri";
 import { MediaComponent } from "@/components/rewind/media";
 import { getApiBaseUrl } from "@/lib/api";
 import { isMediaFilePath, normalizeLocalMediaMarkdown, normalizeMediaFilePath } from "@/lib/utils/media-file-path";
+import { isRemoteUrl, rehypeLinkRemoteImages } from "@/lib/utils/remote-images";
 import { convertFileSrc } from "@tauri-apps/api/core";
 
 export function createScreenpipeUrlTransform(allowedHosts: readonly string[]) {
@@ -138,6 +139,10 @@ export function rewriteLocalMarkdownLinksForChat(text: string): string {
   );
 }
 
+function isLocalMediaPath(path: string): boolean {
+  return isMediaFilePath(path) && !isRemoteUrl(path);
+}
+
 type MarkdownComponents = NonNullable<Options["components"]>;
 
 function normalizeMarkdownChildren(children: Options["children"]): Options["children"] {
@@ -155,7 +160,7 @@ export function createMediaAwareMarkdownComponents(
   return {
     ...base,
     a({ href, children, ...props }) {
-      if (href && isMediaFilePath(href)) {
+      if (href && isLocalMediaPath(href)) {
         return <MediaComponent filePath={href} className="my-2" />;
       }
 
@@ -168,7 +173,7 @@ export function createMediaAwareMarkdownComponents(
     },
     img({ src, alt, ...props }) {
       if (!src) return null;
-      if (isMediaFilePath(src)) {
+      if (isLocalMediaPath(src)) {
         return <MediaComponent filePath={src} className="my-2" />;
       }
 
@@ -206,7 +211,7 @@ export function createMediaAwareMarkdownComponents(
     },
     code({ className, children, ...props }) {
       const content = String(children).replace(/\n$/, "");
-      if (isMediaFilePath(content.trim())) {
+      if (isLocalMediaPath(content.trim())) {
         return <MediaComponent filePath={content.trim()} className="my-2" />;
       }
 
@@ -223,6 +228,7 @@ export function createMediaAwareMarkdownComponents(
 const ReactMarkdownWithMedia: FC<Options> = (props) => (
   <ReactMarkdown
     {...props}
+    rehypePlugins={[...(props.rehypePlugins ?? []), rehypeLinkRemoteImages]}
     components={createMediaAwareMarkdownComponents(props.components)}
   >
     {normalizeMarkdownChildren(props.children)}
