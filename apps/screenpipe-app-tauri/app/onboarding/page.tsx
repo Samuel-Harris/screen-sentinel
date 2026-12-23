@@ -10,7 +10,6 @@ import OnboardingLogin from "@/components/onboarding/login-gate";
 import PermissionsStep from "@/components/onboarding/permissions-step";
 import EngineStartup from "@/components/onboarding/engine-startup";
 import { useOnboarding } from "@/lib/hooks/use-onboarding";
-import posthog from "posthog-js";
 import { commands } from "@/lib/utils/tauri";
 
 type SlideKey = "login" | "permissions" | "engine";
@@ -73,7 +72,6 @@ export default function OnboardingPage() {
   useEffect(() => {
     setWindowSizeForSlide(currentSlide);
     setIsVisible(true);
-    posthog.capture(`onboarding_${currentSlide}_viewed`);
   }, [currentSlide]);
 
   // Redirect if already completed
@@ -94,17 +92,12 @@ export default function OnboardingPage() {
     if (isTransitioning) return;
     setIsTransitioning(true);
 
-    posthog.capture(`onboarding_${currentSlide}_completed`);
     const stepOrder: SlideKey[] = [
       "login",
       "permissions",
       "engine",
     ];
     const currentIdx = stepOrder.indexOf(currentSlide);
-    posthog.capture("onboarding_step_reached", {
-      step_name: `${currentSlide}_completed`,
-      step_index: currentIdx + 1,
-    });
 
     const nextSlide = stepOrder[currentIdx + 1];
     if (!nextSlide) {

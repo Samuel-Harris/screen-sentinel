@@ -20,7 +20,6 @@ export default function ShortcutReminderLayout({
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
         html, body, #__next, main {
           background: transparent !important;
           background-color: transparent !important;
