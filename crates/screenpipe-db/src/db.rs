@@ -2885,7 +2885,6 @@ impl DatabaseManager {
         FROM frames f
         LEFT JOIN video_chunks vc ON f.video_chunk_id = vc.id
         WHERE f.timestamp >= ?1 AND f.timestamp <= ?2
-          AND COALESCE(vc.file_path, f.snapshot_path, '') NOT LIKE 'cloud://%'
         ORDER BY f.timestamp DESC, f.offset_index DESC
         LIMIT 10000
     "#;
@@ -3471,8 +3470,7 @@ impl DatabaseManager {
                WHERE id IN (SELECT DISTINCT video_chunk_id FROM frames
                             WHERE timestamp BETWEEN ?1 AND ?2 AND video_chunk_id IS NOT NULL)
                AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames
-                              WHERE timestamp NOT BETWEEN ?1 AND ?2 AND video_chunk_id IS NOT NULL)
-               AND file_path NOT LIKE 'cloud://%'"#,
+                              WHERE timestamp NOT BETWEEN ?1 AND ?2 AND video_chunk_id IS NOT NULL)"#,
         )
         .bind(&start_str)
         .bind(&end_str)
@@ -3639,7 +3637,6 @@ impl DatabaseManager {
             r#"SELECT file_path FROM video_chunks
                WHERE evicted_at IS NULL
                AND file_path != ''
-               AND file_path NOT LIKE 'cloud://%'
                AND id IN (SELECT DISTINCT video_chunk_id FROM frames
                           WHERE timestamp BETWEEN ?1 AND ?2 AND video_chunk_id IS NOT NULL)
                AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames
@@ -3668,7 +3665,6 @@ impl DatabaseManager {
                SET file_path = '', evicted_at = CURRENT_TIMESTAMP
                WHERE evicted_at IS NULL
                AND file_path != ''
-               AND file_path NOT LIKE 'cloud://%'
                AND id IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp BETWEEN ?1 AND ?2)
                AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp NOT BETWEEN ?1 AND ?2)"#,
         )
@@ -3723,7 +3719,6 @@ impl DatabaseManager {
             r#"SELECT file_path FROM video_chunks
                WHERE evicted_at IS NULL
                AND file_path != ''
-               AND file_path NOT LIKE 'cloud://%'
                AND id IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp BETWEEN ?1 AND ?2)
                AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp NOT BETWEEN ?1 AND ?2)"#,
         )
@@ -3786,8 +3781,7 @@ impl DatabaseManager {
         let video_files: Vec<String> = sqlx::query_scalar(
             r#"SELECT file_path FROM video_chunks
                WHERE id IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp BETWEEN ?1 AND ?2)
-               AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp NOT BETWEEN ?1 AND ?2)
-               AND file_path NOT LIKE 'cloud://%'"#,
+               AND id NOT IN (SELECT DISTINCT video_chunk_id FROM frames WHERE timestamp NOT BETWEEN ?1 AND ?2)"#,
         )
         .bind(&start_str)
         .bind(&end_str)
