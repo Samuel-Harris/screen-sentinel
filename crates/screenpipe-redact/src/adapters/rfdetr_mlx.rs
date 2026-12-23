@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
+use super::download::fetch;
 use crate::image::{ImageRedactor, ImageRegion};
 use crate::RedactError;
 #[cfg(all(feature = "mlx-mac", target_os = "macos", target_arch = "aarch64"))]
@@ -160,23 +161,12 @@ impl RfdetrMlxConfig {
             target = %self.model_path.display(),
             "downloading rfdetr_v9.safetensors (~108 MB) — first-run only"
         );
-        let resp = reqwest::Client::new()
-            .get(Self::HF_DOWNLOAD_URL)
-            .send()
+        let bytes = fetch(Self::HF_DOWNLOAD_URL)
             .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download GET: {e}")))?;
-        if !resp.status().is_success() {
-            return Err(RedactError::Runtime(format!(
-                "rfdetr-mlx download returned {}",
-                resp.status()
-            )));
-        }
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download body: {e}")))?;
+            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download: {e}")))?;
+        let bytes = bytes.as_ref();
 
-        let actual = Self::hex_sha256(&bytes);
+        let actual = Self::hex_sha256(bytes);
         if actual != Self::EXPECTED_SHA256 {
             return Err(RedactError::Runtime(format!(
                 "rfdetr-mlx download checksum mismatch: got {}, want {}",
@@ -185,7 +175,7 @@ impl RfdetrMlxConfig {
             )));
         }
 
-        tokio::fs::write(&tmp, &bytes)
+        tokio::fs::write(&tmp, bytes)
             .await
             .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx write tmp: {e}")))?;
         tokio::fs::rename(&tmp, &self.model_path)

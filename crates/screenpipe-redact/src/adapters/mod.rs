@@ -30,6 +30,7 @@
 //! pulls the right binary across both modalities. **No CUDA /
 //! Vulkan / GPU-vendor SDKs bundled.**
 
+mod download;
 pub mod national_id;
 pub mod regex;
 

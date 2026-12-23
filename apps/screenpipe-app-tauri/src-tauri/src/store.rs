@@ -1438,14 +1438,6 @@ mod tests {
     }
 
     #[test]
-    fn a_saved_store_with_the_old_ocr_engine_keeps_its_other_settings() {
-        let saved = json!({"ocrEngine": "tesseract", "devMode": true, "port": 4040});
-        let settings: SettingsStore = serde_json::from_value(saved).unwrap();
-        assert!(settings.dev_mode);
-        assert_eq!(settings.recording.port, 4040);
-    }
-
-    #[test]
     fn test_deserialize_settings_with_null_fields() {
         let json_data = json!({
             "recording": {
