@@ -23,7 +23,9 @@
 //! Substring search is fine here because we already know the AI
 //! produced a replacement — we just need offsets for the audit trail.
 
+use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 
 use async_trait::async_trait;
 
@@ -33,6 +35,12 @@ use crate::{
     span::TextRedactionPolicy,
     RedactError, RedactedSpan, RedactionOutput, Redactor,
 };
+
+/// Waits between attempts to download the model, doubling from the first to the
+/// longest. The model is ~149 MB, and a file that keeps failing its checksum is
+/// fetched in full each time.
+const FIRST_DOWNLOAD_RETRY: Duration = Duration::from_secs(5);
+const LONGEST_DOWNLOAD_RETRY: Duration = Duration::from_secs(30 * 60);
 
 /// Knobs for the pipeline. All have sensible defaults.
 #[derive(Clone)]
@@ -126,6 +134,53 @@ impl Pipeline {
                 ..Default::default()
             },
             cache: RedactionCache::with_defaults(),
+        }
+    }
+
+    /// The pipeline for the text worker, with the model that `load_model`
+    /// returns.
+    ///
+    /// A failed download is retried for as long as the caller polls. The worker
+    /// stamps each row once and never reads it again, so rows it redacted
+    /// before the model arrived would never be checked by the model. A model
+    /// that cannot load will not load later either, so that falls back to the
+    /// regex pass.
+    pub async fn load<R, F>(policy: TextRedactionPolicy, mut load_model: impl FnMut() -> F) -> Self
+    where
+        R: Redactor + 'static,
+        F: Future<Output = Result<R, RedactError>>,
+    {
+        let mut retry_in = FIRST_DOWNLOAD_RETRY;
+        loop {
+            match load_model().await {
+                Ok(model) => {
+                    tracing::info!(
+                        name = model.name(),
+                        version = model.version(),
+                        "model loaded"
+                    );
+                    let cfg = PipelineConfig {
+                        policy,
+                        ..Default::default()
+                    };
+                    return Self::regex_then_ai(Arc::new(model), cfg);
+                }
+                Err(RedactError::Download(e)) => {
+                    tracing::warn!(
+                        "couldn't download the text redaction model ({e}); captured text stays \
+                         unredacted until it arrives, retrying in {retry_in:?}"
+                    );
+                    tokio::time::sleep(retry_in).await;
+                    retry_in = (retry_in * 2).min(LONGEST_DOWNLOAD_RETRY);
+                }
+                Err(e) => {
+                    tracing::warn!(
+                        "couldn't load the text redaction model ({e}); only the regex pass runs \
+                         on captured text"
+                    );
+                    return Self::regex_only_with_policy(policy);
+                }
+            }
         }
     }
 
@@ -316,6 +371,31 @@ mod tests {
             out.redacted,
             "[SECRET] was pasted by Alice beside [SECRET] on the board"
         );
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn load_retries_a_failed_download_until_the_model_arrives() {
+        let start = tokio::time::Instant::now();
+        let mut attempts = Vec::new();
+        let pipeline = Pipeline::load(TextRedactionPolicy::default(), || {
+            attempts.push(start.elapsed());
+            let result = if attempts.len() < 13 {
+                Err(RedactError::Download("offline".into()))
+            } else {
+                Ok(FakeAi::new())
+            };
+            async { result }
+        })
+        .await;
+
+        let out = pipeline.redact("the word is hunter2").await.unwrap();
+        assert_eq!(out.redacted, "the word is [SECRET]");
+
+        let waits: Vec<_> = attempts.windows(2).map(|w| w[1] - w[0]).collect();
+        assert!(waits[0] >= FIRST_DOWNLOAD_RETRY);
+        assert!(waits[1] > waits[0], "the wait never grew: {waits:?}");
+        let longest = LONGEST_DOWNLOAD_RETRY + Duration::from_secs(1);
+        assert!(waits.iter().all(|w| *w <= longest), "no cap: {waits:?}");
     }
 
     #[tokio::test]

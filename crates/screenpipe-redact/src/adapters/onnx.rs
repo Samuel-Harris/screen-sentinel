@@ -44,6 +44,7 @@
 #![allow(dead_code)] // various utilities are only used under specific feature gates
 
 use std::path::PathBuf;
+use std::time::Duration;
 
 use async_trait::async_trait;
 
@@ -184,15 +185,9 @@ impl OnnxConfig {
             ));
             tracing::info!("downloading {} -> {}", url, target.display());
 
-            let resp = reqwest::get(&url)
+            let bytes = fetch(&url)
                 .await
-                .map_err(|e| RedactError::Runtime(format!("GET {url}: {e}")))?
-                .error_for_status()
-                .map_err(|e| RedactError::Runtime(format!("HTTP {url}: {e}")))?;
-            let bytes = resp
-                .bytes()
-                .await
-                .map_err(|e| RedactError::Runtime(format!("download body {url}: {e}")))?;
+                .map_err(|e| RedactError::Runtime(format!("GET {url}: {e}")))?;
             tokio::fs::write(&tmp, &bytes)
                 .await
                 .map_err(|e| RedactError::Runtime(format!("write {}: {e}", tmp.display())))?;
@@ -215,6 +210,20 @@ impl OnnxConfig {
 
         Ok(())
     }
+}
+
+/// How long a download may go without receiving anything.
+const STALL_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// GET `url`. Only a stall times out: a limit on the whole request would cut
+/// off a slow download that still makes progress.
+async fn fetch(url: &str) -> Result<impl AsRef<[u8]>, reqwest::Error> {
+    let client = reqwest::Client::builder()
+        .connect_timeout(STALL_TIMEOUT)
+        .read_timeout(STALL_TIMEOUT)
+        .build()?;
+    let response = client.get(url).send().await?.error_for_status()?;
+    response.bytes().await
 }
 
 fn sha256_matches(path: &std::path::Path, expected: &str) -> Result<bool, RedactError> {
@@ -350,9 +359,12 @@ mod runtime {
     impl OnnxRedactor {
         /// Async convenience: download the model + tokenizer + config
         /// from HuggingFace if missing, then load. Use this from the
-        /// engine startup path.
+        /// engine startup path. A model that is not on disk in full, for
+        /// whatever reason, is a [`RedactError::Download`].
         pub async fn load_or_download(cfg: OnnxConfig) -> Result<Self, RedactError> {
-            cfg.ensure_model_present().await?;
+            cfg.ensure_model_present()
+                .await
+                .map_err(|e| RedactError::Download(e.to_string()))?;
             Self::load(cfg)
         }
 
@@ -941,17 +953,56 @@ mod cross_feature_tests {
         assert!(matches!(res, Err(RedactError::Unavailable(_))));
     }
 
-    /// Start-up falls back to the regex pass on `Err`, so a model that cannot
-    /// load must come back as one with and without the `onnx-*` features. The
-    /// model directory sits under a file, so nothing is downloaded.
+    /// Start-up retries a model it cannot fetch and gives up on one it cannot
+    /// load. The model directory sits under a file, so nothing is downloaded.
+    #[cfg(feature = "onnx-cpu")]
     #[tokio::test]
-    async fn load_or_download_reports_a_model_it_cannot_load() {
+    async fn load_or_download_reports_a_model_it_cannot_fetch() {
         let file = tempfile::NamedTempFile::new().unwrap();
         let res = OnnxRedactor::load_or_download(OnnxConfig {
             model_dir: file.path().join("model"),
             ..Default::default()
         })
         .await;
-        assert!(res.is_err());
+        assert!(matches!(res, Err(RedactError::Download(_))));
+    }
+
+    /// Serves a 2000-byte body one byte at a time, `gap` apart, and goes silent
+    /// with the connection open after `sent` bytes.
+    async fn serve(gap: Duration, sent: usize) -> String {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}", listener.local_addr().unwrap());
+        tokio::spawn(async move {
+            let (mut socket, _) = listener.accept().await.unwrap();
+            socket.read(&mut [0; 4096]).await.unwrap();
+            // A paused clock jumps to the next timer whenever nothing else can
+            // run, which during the connect is the connect timeout.
+            tokio::time::pause();
+            let head = b"HTTP/1.1 200 OK\r\ncontent-length: 2000\r\n\r\n";
+            socket.write_all(head).await.unwrap();
+            for _ in 0..sent {
+                tokio::time::sleep(gap).await;
+                socket.write_all(b"m").await.unwrap();
+            }
+            std::future::pending::<()>().await;
+        });
+        url
+    }
+
+    #[tokio::test]
+    async fn a_slow_download_finishes() {
+        // Takes twice the timeout in all. The gap is a small part of it because
+        // the paused clock can run ahead of the socket by a few gaps.
+        let url = serve(STALL_TIMEOUT / 1000, 2000).await;
+        assert_eq!(fetch(&url).await.unwrap().as_ref().len(), 2000);
+    }
+
+    #[tokio::test]
+    async fn a_stalled_download_fails() {
+        let url = serve(Duration::ZERO, 3).await;
+        let result = tokio::time::timeout(STALL_TIMEOUT * 10, fetch(&url)).await;
+        let error = result.expect("the download never gave up").err().unwrap();
+        assert!(error.is_timeout(), "{error}");
     }
 }

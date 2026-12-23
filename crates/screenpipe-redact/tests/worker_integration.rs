@@ -12,7 +12,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use screenpipe_redact::{
-    adapters::regex::RegexRedactor,
+    adapters::{
+        onnx::{OnnxConfig, OnnxRedactor},
+        regex::RegexRedactor,
+    },
     worker::{TargetTable, Worker, WorkerConfig, ALL_TARGET_TABLES},
     Pipeline, Redactor, TextRedactionPolicy,
 };
@@ -249,7 +252,17 @@ async fn worker_without_a_model_redacts_every_row() {
     }
 
     let policy = TextRedactionPolicy::from_labels(&["secret".to_string()]);
-    let pipeline = Arc::new(Pipeline::regex_only_with_policy(policy)) as Arc<dyn Redactor>;
+    let no_model = tempfile::tempdir().unwrap();
+    let pipeline = Pipeline::load(policy, || async {
+        OnnxRedactor::load(OnnxConfig {
+            model_dir: no_model.path().to_path_buf(),
+            ..Default::default()
+        })
+    });
+    let pipeline = tokio::time::timeout(Duration::from_secs(10), pipeline)
+        .await
+        .expect("a model that cannot load must not be retried");
+    let pipeline = Arc::new(pipeline) as Arc<dyn Redactor>;
     let worker = Worker::new(
         pool.clone(),
         pipeline,

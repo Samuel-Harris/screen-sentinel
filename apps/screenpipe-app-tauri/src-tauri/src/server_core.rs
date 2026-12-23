@@ -288,8 +288,8 @@ impl ServerCore {
         let redact_shutdown = Arc::new(Notify::new());
 
         if config.async_pii_redaction {
-            use screenpipe_redact::adapters::onnx::{OnnxConfig, OnnxRedactor};
-            use screenpipe_redact::pipeline::{Pipeline, PipelineConfig};
+            use screenpipe_redact::adapters::onnx::OnnxRedactor;
+            use screenpipe_redact::pipeline::Pipeline;
             use screenpipe_redact::worker::{Worker, WorkerConfig, ALL_TARGET_TABLES};
             use screenpipe_redact::Redactor;
             use screenpipe_redact::TextRedactionPolicy;
@@ -314,38 +314,14 @@ impl ServerCore {
                 let policy = TextRedactionPolicy::from_labels(&labels);
                 // The local ONNX text redactor (~149 MB INT8) gets CoreML
                 // on macOS / DirectML on Windows / CPU on Linux via the
-                // redact-onnx-* CI feature. If the ONNX feature isn't
-                // compiled in or the model fails to download or load,
-                // the worker still runs, with the regex pass alone.
-                let onnx_cfg = OnnxConfig::default();
-                info!(
-                    cache_dir = %onnx_cfg.model_dir.display(),
-                    "fetching local ONNX text redactor (~149 MB INT8 on first run)"
-                );
-                let onnx_result = OnnxRedactor::load_or_download(onnx_cfg).await;
-                let pipeline = match onnx_result {
-                    Ok(adapter) => {
-                        info!(
-                            model = adapter.name(),
-                            version = adapter.version(),
-                            "starting async text-PII reconciliation worker"
-                        );
-                        let ai: Arc<dyn Redactor> = Arc::new(adapter);
-                        Pipeline::regex_then_ai(
-                            ai,
-                            PipelineConfig {
-                                policy: policy.clone(),
-                                ..Default::default()
-                            },
-                        )
-                    }
-                    Err(onnx_err) => {
-                        warn!(
-                            "couldn't load the ONNX text redactor ({onnx_err}); only the \
-                             regex pass runs on captured text"
-                        );
-                        Pipeline::regex_only_with_policy(policy)
-                    }
+                // redact-onnx-* CI feature.
+                let load_model = || OnnxRedactor::load_or_download(Default::default());
+                // The worker listens for shutdown only once it runs, and the
+                // download can retry for hours before that.
+                let pipeline = tokio::select! {
+                    biased;
+                    _ = shutdown.notified() => return,
+                    pipeline = Pipeline::load(policy, load_model) => pipeline,
                 };
                 let pipeline_arc = Arc::new(pipeline) as Arc<dyn Redactor>;
                 let cfg = WorkerConfig {

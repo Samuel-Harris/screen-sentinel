@@ -1013,8 +1013,8 @@ async fn main() -> anyhow::Result<()> {
     }
     if config.async_pii_redaction {
         use screenpipe_redact::{
-            adapters::onnx::{OnnxConfig, OnnxRedactor},
-            pipeline::{Pipeline, PipelineConfig},
+            adapters::onnx::OnnxRedactor,
+            pipeline::Pipeline,
             worker::{Worker, WorkerConfig, ALL_TARGET_TABLES},
             Redactor, TextRedactionPolicy,
         };
@@ -1032,8 +1032,9 @@ async fn main() -> anyhow::Result<()> {
         //      the desktop app's own worker uses, so outputs match
         //      across surfaces.
         //   2. Regex-only if ONNX isn't compiled in or the model fails to
-        //      download or load (still destructive — overwrites
-        //      regex-redacted text into the source columns).
+        //      load (still destructive — overwrites regex-redacted text into
+        //      the source columns). A failed download is retried instead, and
+        //      nothing is redacted until it succeeds.
         let pool = db.pool.clone();
         let labels = config.pii_redaction_labels.clone();
         tokio::spawn(async move {
@@ -1041,35 +1042,8 @@ async fn main() -> anyhow::Result<()> {
             // (default ["secret"]). The pipeline filters every adapter's
             // spans through this policy.
             let policy = TextRedactionPolicy::from_labels(&labels);
-            let onnx_cfg = OnnxConfig::default();
-            info!(
-                cache_dir = %onnx_cfg.model_dir.display(),
-                "fetching local ONNX text redactor (~149 MB INT8 on first run)"
-            );
-            let pipeline = match OnnxRedactor::load_or_download(onnx_cfg).await {
-                Ok(adapter) => {
-                    info!(
-                        model = adapter.name(),
-                        version = adapter.version(),
-                        "text-PII AI step: local ONNX, same checkpoint as the desktop app"
-                    );
-                    let ai: Arc<dyn Redactor> = Arc::new(adapter);
-                    Pipeline::regex_then_ai(
-                        ai,
-                        PipelineConfig {
-                            policy: policy.clone(),
-                            ..Default::default()
-                        },
-                    )
-                }
-                Err(onnx_err) => {
-                    tracing::warn!(
-                        "couldn't load the ONNX text redactor ({onnx_err}); only the regex \
-                         pass runs on captured text"
-                    );
-                    Pipeline::regex_only_with_policy(policy)
-                }
-            };
+            let load_model = || OnnxRedactor::load_or_download(Default::default());
+            let pipeline = Pipeline::load(policy, load_model).await;
             let pipeline_arc = Arc::new(pipeline) as Arc<dyn Redactor>;
 
             let worker_cfg = WorkerConfig {

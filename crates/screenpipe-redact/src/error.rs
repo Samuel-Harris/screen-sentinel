@@ -6,6 +6,11 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum RedactError {
+    /// The model's files could not be fetched. Trying again later can succeed,
+    /// unlike a model that is on disk and does not load.
+    #[error("model download failed: {0}")]
+    Download(String),
+
     /// I/O or runtime failure inside a redactor (model download, model
     /// load, tokenization, etc.).
     #[error("redactor runtime error: {0}")]
