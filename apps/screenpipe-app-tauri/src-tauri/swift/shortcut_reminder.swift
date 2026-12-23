@@ -18,8 +18,6 @@ public func shortcutSetActionCallback(_ cb: @escaping ShortcutActionCallback) {
 // MARK: - Metrics data pushed from Rust
 
 struct OverlayMetrics {
-    var audioActive: Bool = false
-    var speechRatio: Double = 0
     var screenActive: Bool = false
     var captureFps: Double = 0
 }
@@ -41,18 +39,13 @@ private enum Brand {
     }
 }
 
-// MARK: - Audio Equalizer (native Canvas reimplementation)
+// MARK: - Animation driver
 
-/// Shared animation driver with LERP state for smooth equalizer bars.
 /// Uses NSTimer on .common RunLoop mode — fires in non-key panels.
 @available(macOS 13.0, *)
 class AnimationTick: ObservableObject {
     static let shared = AnimationTick()
     @Published var value: Double = 0
-
-    // LERP state for equalizer bars (same as webview LERP_FACTOR = 0.12)
-    var currentHeights: [Double] = Array(repeating: 1, count: 8)
-    var targetHeights: [Double] = Array(repeating: 1, count: 8)
 
     private var timer: Timer?
 
@@ -61,12 +54,6 @@ class AnimationTick: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0/60, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.value += 1.0/60
-            // LERP bar heights toward targets each frame
-            for i in 0..<self.currentHeights.count {
-                self.currentHeights[i] += (self.targetHeights[i] - self.currentHeights[i]) * 0.12
-            }
-            // Publish change to trigger Canvas redraw
-            self.objectWillChange.send()
         }
         RunLoop.main.add(timer!, forMode: .common)
     }
@@ -74,45 +61,6 @@ class AnimationTick: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
-    }
-}
-
-@available(macOS 13.0, *)
-struct AudioEqualizerView: View {
-    let active: Bool
-    let speechRatio: Double
-    @ObservedObject private var anim = AnimationTick.shared
-
-    private let barCount = 8
-    private let barOffsets: [Double] = [0.6, 1.0, 0.75, 0.9, 0.65, 0.95, 0.8, 0.7]
-
-    var body: some View {
-        Canvas { context, size in
-            let tick = anim.value
-            let maxH = size.height - 2
-
-            // Update targets (same as webview: baseH * offset)
-            let baseH = active ? speechRatio * maxH : 1
-            for i in 0..<barCount {
-                anim.targetHeights[i] = max(1, baseH * barOffsets[i])
-            }
-
-            let spacing = size.width / Double(barCount)
-            for i in 0..<barCount {
-                var jitter: Double = 0
-                if active && speechRatio > 0.01 {
-                    jitter = sin(tick * Double(2 + i) * 3) * speechRatio * 1.5
-                }
-                let h = max(1, min(maxH, anim.currentHeights[i] + jitter))
-                let x = spacing * Double(i) + (spacing - 2.0) / 2.0
-                let y = size.height - 1 - h
-                context.fill(
-                    Path(CGRect(x: x, y: y, width: 2, height: h)),
-                    with: .color(.white.opacity(0.6))
-                )
-            }
-        }
-        .drawingGroup()
     }
 }
 
@@ -159,7 +107,6 @@ struct ScreenMatrixView: View {
 }
 
 // MARK: - Main shortcut reminder view
-// Concept #4: Audio-reactive pill that expands on hover
 
 // Base sizes — multiplied by gOverlayScale at panel creation
 private let kBaseCollapsedW: CGFloat = 62
@@ -204,7 +151,7 @@ struct ShortcutReminderView: View {
 
     // MARK: - Collapsed pill
     // Two zones, so the only thing that expands on hover is the right side
-    // (equalizer + screen matrix). The app icon opens the timeline and
+    // (the screen matrix). The app icon opens the timeline and
     // stays put under the cursor.
     private var collapsedView: some View {
         HStack(spacing: 0) {
@@ -214,20 +161,16 @@ struct ShortcutReminderView: View {
             )
             .padding(.leading, s(5))
 
-            HStack(spacing: s(3)) {
-                AudioEqualizerView(active: metrics.audioActive, speechRatio: metrics.speechRatio)
-                    .frame(width: s(18), height: s(12))
-                ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
-                    .frame(width: s(18), height: s(12))
-                    .clipShape(RoundedRectangle(cornerRadius: 1))
-            }
-            .padding(.horizontal, s(3))
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering { isExpanded = true }
-            }
-            .padding(.trailing, s(2))
+            ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
+                .frame(width: s(18), height: s(12))
+                .clipShape(RoundedRectangle(cornerRadius: 1))
+                .padding(.horizontal, s(3))
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onHover { hovering in
+                    if hovering { isExpanded = true }
+                }
+                .padding(.trailing, s(2))
         }
         .frame(height: kBaseCollapsedH * scale)
         .background(Capsule().fill(Color.black.opacity(0.75)))
@@ -247,12 +190,9 @@ struct ShortcutReminderView: View {
 
             Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
 
-            AudioEqualizerView(active: metrics.audioActive, speechRatio: metrics.speechRatio)
-                .frame(width: s(24), height: s(12))
-                .padding(.horizontal, s(3))
-
             ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
                 .frame(width: s(24), height: s(12))
+                .padding(.leading, s(3))
                 .padding(.trailing, s(2))
 
             Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
@@ -463,10 +403,8 @@ class ShortcutReminderController: NSObject {
         guard let data = text.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
-        let audio = json["audio"] as? [String: Any]
         let vision = json["vision"] as? [String: Any]
 
-        let audioLevel = audio?["audio_level_rms"] as? Double ?? 0
         let curFrames = vision?["frames_captured"] as? Int ?? 0
         let curOcr = vision?["ocr_completed"] as? Int ?? 0
 
@@ -479,8 +417,6 @@ class ShortcutReminderController: NSObject {
         prevOcrCompleted = curOcr
 
         DispatchQueue.main.async { [self] in
-            self.metrics.audioActive = audioLevel > 0.001
-            self.metrics.speechRatio = min(1, audioLevel * 15)
             self.metrics.screenActive = deltaFrames > 0
             self.metrics.captureFps = Double(deltaFrames) / 0.5
             self.updateContent()

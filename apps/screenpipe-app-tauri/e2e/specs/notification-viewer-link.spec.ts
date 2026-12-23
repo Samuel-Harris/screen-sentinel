@@ -119,7 +119,7 @@ describe("Notification → viewer link rewrite + render", function () {
       id: notificationId,
       title: "viewer link rewrite",
       body: `[Open sample](${rawPath})`,
-      notification_type: "pipe",
+      notification_type: "system",
     });
 
     const entries = await readNotifications();
@@ -139,13 +139,13 @@ describe("Notification → viewer link rewrite + render", function () {
   it("external https:// URLs are NOT rewritten (rewrite is scoped to local paths)", async () => {
     // Companion regression: rewrite_file_links must only touch local
     // paths. A bug that aggressively rewrote https:// links would break
-    // every pipe that points users to a web URL (docs, dashboards, etc).
+    // every notification that points users to a web URL (docs, dashboards, etc).
     const externalId = `e2e-external-${Date.now()}`;
     await postNotification({
       id: externalId,
       title: "external url",
       body: "[Docs](https://screenpi.pe/docs)",
-      notification_type: "pipe",
+      notification_type: "system",
     });
 
     const entries = await readNotifications();

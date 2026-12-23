@@ -207,7 +207,6 @@ async fn get_media_file(file_path: &str) -> Result<serde_json::Value, String> {
 
 fn get_mime_type(path: &str) -> String {
     let ext = path.split('.').last().unwrap_or("").to_lowercase();
-    let is_audio = path.to_lowercase().contains("input") || path.to_lowercase().contains("output");
 
     match ext.as_str() {
         "mp4" => "video/mp4".to_string(),
@@ -215,13 +214,7 @@ fn get_mime_type(path: &str) -> String {
         "ogg" => "video/ogg".to_string(),
         "mp3" => "audio/mpeg".to_string(),
         "wav" => "audio/wav".to_string(),
-        _ => {
-            if is_audio {
-                "audio/mpeg".to_string()
-            } else {
-                "video/mp4".to_string()
-            }
-        }
+        _ => "video/mp4".to_string(),
     }
 }
 

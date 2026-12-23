@@ -175,17 +175,10 @@ pub enum RecordingStatus {
     Error,
 }
 
-/// Kind of recording device
-#[derive(Clone, PartialEq, Debug)]
-pub enum DeviceKind {
-    Monitor,
-}
-
 /// Per-device status info for tray display
 #[derive(Clone, PartialEq, Debug)]
 pub struct DeviceInfo {
     pub name: String,
-    pub kind: DeviceKind,
     pub active: bool,
     pub last_seen_secs_ago: u64,
 }
@@ -416,7 +409,6 @@ fn parse_devices_from_health(health_result: &Result<HealthCheckResponse>) -> Vec
         for name in monitors {
             devices.push(DeviceInfo {
                 name: name.clone(),
-                kind: DeviceKind::Monitor,
                 active: health.frame_status.as_deref() == Some("ok"),
                 last_seen_secs_ago: 0,
             });

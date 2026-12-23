@@ -5,7 +5,7 @@
 use crate::commands::{hide_main_window, show_main_window};
 use crate::health::{
     get_high_fps_status, get_recording_info, get_recording_status, set_high_fps_status,
-    DeviceKind, HighFpsCacheEntry, RecordingStatus,
+    HighFpsCacheEntry, RecordingStatus,
 };
 use crate::recording::{local_api_context_from_app, RecordingState};
 use crate::store::{OnboardingStore, SettingsStore};
@@ -625,11 +625,7 @@ fn create_dynamic_menu(
         let info = get_recording_info();
 
         // Show monitors (non-clickable)
-        for device in info
-            .devices
-            .iter()
-            .filter(|d| d.kind == DeviceKind::Monitor)
-        {
+        for device in &info.devices {
             let dot = if device.active { "●" } else { "○" };
             let label = format!("  {} ▣ {}", dot, device.name);
             menu_builder = menu_builder.item(
@@ -638,7 +634,6 @@ fn create_dynamic_menu(
                     .build(app)?,
             );
         }
-
     }
 
     // Show "fix permissions" when recording is in error state

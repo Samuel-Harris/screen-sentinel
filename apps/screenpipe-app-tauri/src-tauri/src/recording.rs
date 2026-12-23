@@ -50,17 +50,6 @@ impl LocalApiContext {
             request
         }
     }
-
-    pub fn apply_auth_blocking(
-        &self,
-        request: reqwest::blocking::RequestBuilder,
-    ) -> reqwest::blocking::RequestBuilder {
-        if let Some(ref key) = self.api_key {
-            request.header("Authorization", format!("Bearer {}", key))
-        } else {
-            request
-        }
-    }
 }
 
 /// Build a `RecordingConfig` from the current settings store.

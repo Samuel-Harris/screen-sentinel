@@ -5,11 +5,11 @@
 //! Rewrite file-path markdown links in notification bodies into in-app
 //! viewer deeplinks (`screenpipe://view?path=…`).
 //!
-//! Pipes commonly emit notifications like `[View log](/Users/.../foo.md)`.
+//! Local API clients can send notifications like `[View log](/Users/.../foo.md)`.
 //! Without this rewrite, clicking the link calls the OS default app for
 //! the file extension (e.g. Xcode for `.md`), which is rarely what the
-//! user wants. By rewriting at the `/notify` boundary, every existing
-//! pipe gets the new behavior without a content change.
+//! user wants. Rewriting at the `/notify` boundary covers every
+//! sender without a content change.
 //!
 //! External URLs (`http://`, `https://`) are left alone — they should
 //! still open in the user's browser.
@@ -20,7 +20,7 @@ use regex::{Captures, Regex};
 /// Matches `[label](url)` markdown links. Allows nested brackets in label
 /// and any non-paren character in the URL — markdown links can't contain
 /// raw `)` in the URL portion without escaping, so this is safe enough
-/// for notification bodies (which are pipe-authored, not arbitrary input).
+/// for notification bodies (which local API clients write).
 static LINK_RE: Lazy<Regex> =
     Lazy::new(|| Regex::new(r"\[([^\]]*)\]\(([^)\s]+)\)").expect("valid link regex"));
 
@@ -193,7 +193,7 @@ mod tests {
 
     #[test]
     fn decodes_pre_encoded_plain_path() {
-        // Some pipes percent-encode the path even outside file://. Decode
+        // Some senders percent-encode the path even outside file://. Decode
         // it before we re-encode to avoid `%20` in the file path that
         // metadata() can't find.
         let out = rewrite_file_links("[x](/User%20Name/log.md)");

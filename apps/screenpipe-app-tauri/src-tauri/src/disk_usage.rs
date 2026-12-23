@@ -32,7 +32,6 @@ pub struct MonitorUsage {
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct DiskUsedByMedia {
     pub videos_size: String,
-    pub audios_size: String,
     pub total_media_size: String,
     pub monitors: Vec<MonitorUsage>,
 }
@@ -41,7 +40,6 @@ pub struct DiskUsedByMedia {
 pub struct DiskUsedByOther {
     pub database_size: String,
     pub logs_size: String,
-    pub pipes_size: String,
     pub other_size: String,
 }
 
@@ -171,7 +169,6 @@ pub async fn disk_usage(
     }
 
     let mut total_video_size: u64 = 0;
-    let mut total_audio_size: u64 = 0;
 
     // Calculate total data size
     info!(
@@ -211,11 +208,10 @@ pub async fn disk_usage(
         fn scan_media_files(
             dir: &Path,
             video_size: &mut u64,
-            audio_size: &mut u64,
             monitor_sizes: &mut std::collections::HashMap<String, u64>,
         ) -> io::Result<()> {
             // Regex to extract monitor name prefix before the timestamp
-            // Matches: "monitor_1_2026-..." or "Display 3 (output)_2026-..."
+            // Matches: "monitor_1_2026-..."
             let monitor_re =
                 regex::Regex::new(r"^(.+?)_\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}\.\w+$").ok();
 
@@ -223,7 +219,7 @@ pub async fn disk_usage(
                 let entry = entry?;
                 let path = entry.path();
                 if path.is_dir() {
-                    scan_media_files(&path, video_size, audio_size, monitor_sizes)?;
+                    scan_media_files(&path, video_size, monitor_sizes)?;
                 } else if path.is_file() {
                     let size = entry.metadata()?.len();
                     let file_name = path.file_name().unwrap().to_string_lossy().to_string();
@@ -234,16 +230,9 @@ pub async fn disk_usage(
                         .unwrap_or("")
                         .to_lowercase();
 
-                    if extension == "mp4" {
-                        if file_name.contains("(input)")
-                            || file_name.contains("(output)")
-                            || file_name.to_lowercase().contains("audio")
-                            || file_name.to_lowercase().contains("microphone")
-                        {
-                            *audio_size += size;
-                        } else {
+                    match extension.as_str() {
+                        "mp4" => {
                             *video_size += size;
-                            // Track per-monitor
                             if let Some(ref re) = monitor_re {
                                 if let Some(caps) = re.captures(&file_name) {
                                     let name = caps[1].to_string();
@@ -251,35 +240,23 @@ pub async fn disk_usage(
                                 }
                             }
                         }
-                    } else {
-                        match extension.as_str() {
-                            "mp3" | "wav" | "flac" | "aac" | "ogg" | "m4a" | "wma" => {
-                                *audio_size += size;
-                            }
-                            "avi" | "mkv" | "mov" | "wmv" | "flv" | "webm" | "m4v" => {
-                                *video_size += size;
-                            }
-                            _ => {}
+                        "avi" | "mkv" | "mov" | "wmv" | "flv" | "webm" | "m4v" => {
+                            *video_size += size;
                         }
+                        _ => {}
                     }
                 }
             }
             Ok(())
         }
 
-        if let Err(e) = scan_media_files(
-            &data_dir,
-            &mut total_video_size,
-            &mut total_audio_size,
-            &mut monitor_sizes,
-        ) {
+        if let Err(e) = scan_media_files(&data_dir, &mut total_video_size, &mut monitor_sizes) {
             warn!("Error scanning media files: {}", e);
         }
 
         info!(
-            "Video files total: {} bytes, Audio files total: {} bytes, monitors: {:?}",
+            "Video files total: {} bytes, monitors: {:?}",
             total_video_size,
-            total_audio_size,
             monitor_sizes.keys().collect::<Vec<_>>()
         );
     } else {
@@ -287,9 +264,6 @@ pub async fn disk_usage(
     }
 
     let videos_size_str = readable(total_video_size);
-    let audios_size_str = readable(total_audio_size);
-    let total_media_size_calculated = total_video_size + total_audio_size;
-    let total_media_size_str = readable(total_media_size_calculated);
 
     // Calculate database size (db.sqlite and related files)
     info!("Calculating database size");
@@ -322,21 +296,8 @@ pub async fn disk_usage(
     }
     info!("Logs size: {} bytes", logs_size);
 
-    // Calculate pipes size
-    let pipes_size: u64 = {
-        let pipes_dir = screenpipe_dir.join("pipes");
-        if pipes_dir.exists() {
-            directory_size(&pipes_dir)
-                .map_err(|e| e.to_string())?
-                .unwrap_or(0)
-        } else {
-            0
-        }
-    };
-    info!("Pipes size: {} bytes", pipes_size);
-
     // Calculate "other" — everything not accounted for above
-    let accounted = total_media_size_calculated + database_size + logs_size + pipes_size;
+    let accounted = total_video_size + database_size + logs_size;
     let other_size: u64 = total_data_size_bytes.saturating_sub(accounted);
     info!(
         "Other size: {} bytes (total {} - accounted {})",
@@ -394,15 +355,13 @@ pub async fn disk_usage(
 
     let disk_usage = DiskUsage {
         media: DiskUsedByMedia {
+            total_media_size: videos_size_str.clone(),
             videos_size: videos_size_str,
-            audios_size: audios_size_str,
-            total_media_size: total_media_size_str,
             monitors,
         },
         other: DiskUsedByOther {
             database_size: readable(database_size),
             logs_size: readable(logs_size),
-            pipes_size: readable(pipes_size),
             other_size: readable(other_size),
         },
         total_data_size,

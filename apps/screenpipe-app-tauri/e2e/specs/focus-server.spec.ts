@@ -148,7 +148,7 @@ describe("Focus server", function () {
   });
 
   it("POST /focus returns success and opens the main window handle", async () => {
-    const res = await postFocus({ args: [], deep_link_url: null, target: null });
+    const res = await postFocus({ args: [], deep_link_url: null });
     expect(res.success).toBe(true);
 
     const label = await waitForAnyMainHandle(t(20_000));
@@ -171,7 +171,6 @@ describe("Focus server", function () {
     const args = ["--e2e", "second-instance", `ts=${Date.now()}`];
 
     const res = await postFocus({
-      target: "browser_pairing",
       deep_link_url: deepLink,
       args,
     });
