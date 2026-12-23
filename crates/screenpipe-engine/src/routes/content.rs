@@ -10,7 +10,7 @@ use axum::{
 use oasgen::{oasgen, OaSchema};
 
 use chrono::{DateTime, Utc};
-use screenpipe_db::TagContentType;
+use screenpipe_db::{DatabaseManager, OcrEngine, TagContentType};
 
 use image::ImageFormat;
 use serde::{Deserialize, Serialize};
@@ -277,12 +277,10 @@ pub struct AddContentResponse {
 }
 
 pub(crate) async fn add_frame_to_db(
-    state: &AppState,
+    db: &DatabaseManager,
     frame: &FrameContent,
     device_name: &str,
 ) -> Result<(), anyhow::Error> {
-    let db = &state.db;
-
     let frame_id = db
         .insert_frame(
             device_name,
@@ -297,11 +295,12 @@ pub(crate) async fn add_frame_to_db(
 
     if let Some(ocr_results) = &frame.ocr_results {
         for ocr in ocr_results {
+            let engine = ocr.ocr_engine.as_deref().unwrap_or("unknown");
             db.insert_ocr_text(
                 frame_id,
                 &ocr.text,
                 ocr.text_json.as_deref().unwrap_or(""),
-                Arc::new(screenpipe_db::OcrEngine::default()), // Ideally could pass any str as ocr_engine since can be run outside of screenpipe
+                Arc::new(OcrEngine::Client(engine.to_string())),
             )
             .await?;
         }
@@ -397,7 +396,7 @@ pub(crate) async fn add_to_database(
                 }
 
                 for frame in frames {
-                    if let Err(e) = add_frame_to_db(&state, frame, &device_name).await {
+                    if let Err(e) = add_frame_to_db(&state.db, frame, &device_name).await {
                         error!(
                             "Failed to add frame content for device {}: {}",
                             device_name, e
@@ -538,5 +537,56 @@ pub(crate) async fn validate_media_handler(
             StatusCode::EXPECTATION_FAILED,
             Json(json!({"status": e.to_string()})),
         )),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use screenpipe_db::{ContentType, SearchResult};
+
+    #[tokio::test]
+    async fn added_text_keeps_the_engine_name_the_client_gave() {
+        let db = DatabaseManager::new("sqlite::memory:", Default::default())
+            .await
+            .unwrap();
+        db.insert_video_chunk("a.mp4", "phone").await.unwrap();
+        for engine in [Some("easyocr"), Some("Tesseract"), None] {
+            let text = json!({"text": "words", "ocr_engine": engine});
+            let frame = json!({"file_path": "a.png", "ocr_results": [text]});
+            let frame = serde_json::from_value(frame).unwrap();
+            add_frame_to_db(&db, &frame, "phone").await.unwrap();
+        }
+
+        let results = db
+            .search(
+                "words",
+                ContentType::OCR,
+                10,
+                0,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+
+        let mut engines: Vec<_> = results
+            .iter()
+            .map(|result| match result {
+                SearchResult::OCR(ocr) => ocr.ocr_engine.as_str(),
+                other => panic!("expected OCR text, got {other:?}"),
+            })
+            .collect();
+        engines.sort();
+        assert_eq!(engines, ["Tesseract", "easyocr", "unknown"]);
     }
 }

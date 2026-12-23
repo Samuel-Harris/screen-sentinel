@@ -5523,7 +5523,6 @@ dependencies = [
  "libc",
  "memory-stats",
  "once_cell",
- "reqwest",
  "sck-rs",
  "screenpipe-a11y",
  "screenpipe-core",

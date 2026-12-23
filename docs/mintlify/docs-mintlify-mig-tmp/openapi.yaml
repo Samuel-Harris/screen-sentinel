@@ -1440,19 +1440,6 @@ components:
       - tags
       - importance
       - frame_id
-    CustomOcrConfig:
-      type: object
-      properties:
-        api_url:
-          type: string
-        api_key:
-          type: string
-        timeout_ms:
-          type: integer
-      required:
-      - api_url
-      - api_key
-      - timeout_ms
     DeleteTimeRangeRequest:
       type: object
       properties:
@@ -2285,21 +2272,10 @@ components:
       oneOf:
       - type: object
         properties:
-          Custom:
-            type: object
-            properties:
-              api_url:
-                type: string
-              api_key:
-                type: string
-              timeout_ms:
-                type: integer
-            required:
-            - api_url
-            - api_key
-            - timeout_ms
+          Client:
+            type: string
         required:
-        - Custom
+        - Client
       - type: string
         enum:
         - Tesseract

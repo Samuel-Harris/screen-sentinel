@@ -1423,7 +1423,7 @@ impl DatabaseManager {
             .bind(frame_id)
             .bind(text)
             .bind(text_json)
-            .bind(format!("{:?}", *ocr_engine))
+            .bind(ocr_engine.to_string())
             .bind(text_length)
             .execute(&mut **tx.conn())
             .await?;
@@ -1497,7 +1497,7 @@ impl DatabaseManager {
         };
 
         let timestamp = timestamp.unwrap_or_else(Utc::now);
-        let ocr_engine_str = format!("{:?}", *ocr_engine);
+        let ocr_engine_str = ocr_engine.to_string();
 
         // Build owned window data for the queue
         let batch_windows: Vec<crate::write_queue::FrameBatchWindow> = windows
@@ -1576,7 +1576,7 @@ impl DatabaseManager {
             }
         };
 
-        let ocr_engine_str = format!("{:?}", *ocr_engine);
+        let ocr_engine_str = ocr_engine.to_string();
         let mut all_results = Vec::with_capacity(frames.len());
 
         // Single transaction for all frames — one semaphore acquisition.

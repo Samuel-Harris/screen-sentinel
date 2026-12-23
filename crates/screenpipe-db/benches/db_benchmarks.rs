@@ -31,7 +31,7 @@ async fn setup_large_db(size: usize) -> DatabaseManager {
             frame_id,
             &ocr_text,
             &text_json,
-            Arc::new(OcrEngine::default()), // Assuming a default implementation
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
