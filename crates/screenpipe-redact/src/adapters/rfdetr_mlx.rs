@@ -37,8 +37,7 @@ const VERSION: u32 = 9; // tracks rfdetr_v9 weights
 
 /// Minimum macOS major version that's safe for MLX at runtime.
 ///
-/// Mirrors `screenpipe_config::PARAKEET_MIN_MACOS_MAJOR` — mlx-sys's
-/// pre-compiled `.metallib` uses Metal 3.2+ features (simdgroup_matrix
+/// mlx-sys's pre-compiled `.metallib` uses Metal 3.2+ features (simdgroup_matrix
 /// kernels) that segfault during Metal init on older macOS. The
 /// build-time deployment target gate (14.0) lets the binary *launch*
 /// on macOS 14+; this runtime gate prevents us from actually invoking

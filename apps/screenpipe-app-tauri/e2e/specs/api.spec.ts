@@ -5,7 +5,7 @@
 /**
  * api.spec.ts — local HTTP API smoke against the running app.
  *
- * Doesn't depend on the recording pipeline (SCK / OCR / audio capture) so
+ * Doesn't depend on the recording pipeline (SCK / OCR) so
  * passes cleanly with the default `no-recording` E2E seed. Covers:
  *
  *   - GET /health            — unauthed; the canonical "is the server up"

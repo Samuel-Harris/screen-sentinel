@@ -374,7 +374,6 @@ jobs:
             libavdevice-dev \
             libssl-dev \
             libxdo-dev \
-            libsdl2-dev \
             libclang-dev \
             libxtst-dev \
             libx11-dev \
@@ -392,6 +391,7 @@ jobs:
             libonig-dev \
             libayatana-appindicator3-dev \
             libpipewire-0.3-dev \
+            libgbm-dev \
             libgtk-3-dev \
             librsvg2-dev \
             patchelf \

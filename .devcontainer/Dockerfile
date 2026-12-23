@@ -20,7 +20,6 @@ RUN sudo apt-get update && sudo apt-get install -y \
     libavdevice-dev \
     libssl-dev \
     libxdo-dev \
-    libsdl2-dev \
     libclang-dev \
     libxtst-dev \
     libx11-dev \

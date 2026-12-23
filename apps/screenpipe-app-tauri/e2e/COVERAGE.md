@@ -7,8 +7,8 @@ and layer declared in the manifest, weighted by confidence and criticality.
 - Manifest: `e2e/coverage-map.json`
 - Specs directory: `e2e/specs`
 - Mapped specs: 29
-- Declared test blocks: 117
-- Weighted coverage points: 94.0
+- Declared test blocks: 116
+- Weighted coverage points: 93.8
 
 Confidence weights: strong=1.0, partial=0.7, conditional=0.4, smoke=0.3.
 Criticality weights: high=1.0, medium=0.7, low=0.4.
@@ -20,7 +20,7 @@ can execute more runtime cases than this number shows.
 | Platform | Specs | Declared tests | Weighted points | Layers | Features | Critical score |
 | --- | --- | --- | --- | --- | --- | --- |
 | windows | 25 | 111 | 92.0 | 11 | 33 | 89% |
-| macos | 26 | 87 | 70.0 | 11 | 33 | 89% |
+| macos | 26 | 86 | 69.8 | 11 | 33 | 89% |
 | linux | 22 | 81 | 68.0 | 10 | 31 | 89% |
 
 ## Runtime Results
@@ -38,8 +38,8 @@ pass/fail/skip counts.
 | notifications | 2 specs / 9 tests / 8.1 pts | 1 specs / 3 tests / 2.1 pts | 1 specs / 3 tests / 2.1 pts |
 | onboarding | 1 specs / 3 tests / 1.2 pts | 1 specs / 3 tests / 1.2 pts | 1 specs / 3 tests / 1.2 pts |
 | os-integration | 1 specs / 14 tests / 14.0 pts | 1 specs / 2 tests / 0.8 pts | - |
-| performance | 2 specs / 40 tests / 40.0 pts | 3 specs / 29 tests / 27.0 pts | 1 specs / 26 tests / 26.0 pts |
-| real-ui-e2e | 14 specs / 54 tests / 42.9 pts | 15 specs / 43 tests / 34.6 pts | 12 specs / 38 tests / 32.9 pts |
+| performance | 2 specs / 40 tests / 40.0 pts | 3 specs / 28 tests / 26.7 pts | 1 specs / 26 tests / 26.0 pts |
+| real-ui-e2e | 14 specs / 54 tests / 42.9 pts | 15 specs / 42 tests / 34.3 pts | 12 specs / 38 tests / 32.9 pts |
 | settings | 6 specs / 18 tests / 17.1 pts | 5 specs / 12 tests / 11.1 pts | 5 specs / 12 tests / 11.1 pts |
 | storage-privacy | 5 specs / 17 tests / 16.1 pts | 4 specs / 11 tests / 10.1 pts | 4 specs / 11 tests / 10.1 pts |
 | tauri-command | 8 specs / 17 tests / 10.3 pts | 9 specs / 18 tests / 10.6 pts | 8 specs / 17 tests / 10.3 pts |
@@ -90,7 +90,7 @@ pass/fail/skip counts.
 | hd-recording-pipeline.spec.ts | macos | capture-ocr, local-api, performance | capture-ocr, hd-recording, timeline | high | conditional | api | 1 | Opt-in macOS HD capture and OCR indexing. |
 | help-discord-link.spec.ts | windows, macos, linux | real-ui-e2e | help | low | smoke | real-user-flow | 1 | Help section Discord invite link. |
 | home-window.spec.ts | windows, macos, linux | real-ui-e2e, window-lifecycle | app-launch, home-navigation, timeline, settings-recording | high | strong | real-user-flow | 1 | Clicks through Home, Timeline, Help, and Settings. |
-| macos-ui-performance.spec.ts | macos | performance, real-ui-e2e | timeline | medium | conditional | performance | 2 | macOS-only timeline UI performance guards. |
+| macos-ui-performance.spec.ts | macos | performance, real-ui-e2e | timeline | medium | conditional | performance | 1 | macOS-only timeline UI performance guards. |
 | main-overlay-visibility.spec.ts | windows, macos, linux | window-lifecycle, tauri-command | window-lifecycle, main-overlay | medium | partial | command | 1 | Main overlay show/hide without duplicate handles. |
 | main-window-close-reopen.spec.ts | windows, macos, linux | window-lifecycle, tauri-command | window-lifecycle, main-window | medium | partial | command | 1 | Main close/reopen without handle leaks. |
 | main-window.spec.ts | windows, macos, linux | window-lifecycle, tauri-command | window-lifecycle, main-window | medium | partial | command | 2 | Main window show/hide dedupe. |

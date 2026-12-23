@@ -1140,14 +1140,8 @@ mod tests {
         }
     }
 
-    /// No-op: accessibility and accessibility_fts tables were dropped by migration.
-    /// Kept as a stub so existing call sites don't need to be removed.
-    async fn index_accessibility_fts(_db: &DatabaseManager) {
-        // Tables dropped — nothing to index.
-    }
-
     // =========================================================================
-    // Accessibility table tests
+    // Accessibility text tests
     // =========================================================================
 
     #[tokio::test]
@@ -1162,8 +1156,6 @@ mod tests {
         )
         .await
         .unwrap();
-
-        index_accessibility_fts(&db).await;
 
         let results = db
             .search(
@@ -1206,8 +1198,6 @@ mod tests {
             .await
             .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search_accessibility("", Some("Chrome"), None, None, None, 100, 0)
             .await
@@ -1226,8 +1216,6 @@ mod tests {
         db.insert_accessibility_text("Chrome", "GitHub", "github text", None)
             .await
             .unwrap();
-
-        index_accessibility_fts(&db).await;
 
         let results = db
             .search_accessibility("", None, Some("GitHub"), None, None, 100, 0)
@@ -1328,8 +1316,6 @@ mod tests {
             .await
             .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search(
                 "fox",
@@ -1399,8 +1385,6 @@ mod tests {
         db.insert_accessibility_text("App", "Win", "some text here", None)
             .await
             .unwrap();
-
-        index_accessibility_fts(&db).await;
 
         let results = db
             .search(
@@ -1505,7 +1489,6 @@ mod tests {
     async fn test_content_type_ui_routes_to_accessibility() {
         let db = setup_test_db().await;
 
-        // Insert into accessibility table (not ui_monitoring)
         db.insert_accessibility_text(
             "DeprecatedApp",
             "DeprecatedWin",
@@ -1579,8 +1562,6 @@ mod tests {
         assert_eq!(count, 3, "Should count all 3 accessibility entries");
 
         // FTS query count
-        index_accessibility_fts(&db).await;
-
         let count = db
             .count_search_results(
                 "nonexistent",

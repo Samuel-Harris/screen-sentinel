@@ -66,7 +66,7 @@ describe("Timeline", function () {
   it("opens timeline, seeds capture with a UI event, and renders at least one frame", async function () {
     // The timeline spec walks frames, which only exist if SCK + OCR are
     // running. The launcher seeds `no-recording` by default so the app
-    // boots without Screen Recording / Microphone TCC; in that mode the
+    // boots without Screen Recording TCC; in that mode the
     // capture pipeline is intentionally not started and there will never
     // be frames to assert on. Skip cleanly instead of timing out.
     if (E2E_SEED_FLAGS.split(",").map((s) => s.trim()).includes("no-recording")) {

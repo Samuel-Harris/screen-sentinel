@@ -25,19 +25,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "366ffbaa4442f4684d91e2cd7c5ea7c4ed8add41959a31447066e279e432b618"
 
 [[package]]
-name = "accessibility"
-version = "0.3.0"
-source = "git+https://github.com/eiz/accessibility.git?rev=173e898d4a52ee0afe0224ecb458d324057856e7#173e898d4a52ee0afe0224ecb458d324057856e7"
-dependencies = [
- "accessibility-sys",
- "cocoa",
- "core-foundation 0.10.1",
- "core-graphics-types 0.2.0",
- "objc",
- "thiserror 1.0.69",
-]
-
-[[package]]
 name = "accessibility-sys"
 version = "0.2.0"
 source = "git+https://github.com/eiz/accessibility.git?rev=173e898d4a52ee0afe0224ecb458d324057856e7#173e898d4a52ee0afe0224ecb458d324057856e7"
@@ -7278,7 +7265,6 @@ checksum = "62e0021ea2c22aed41653bc7e1419abb2c97e038ff2c33d0e1309e49a97deec0"
 dependencies = [
  "base64 0.22.1",
  "bytes",
- "futures-channel",
  "futures-core",
  "futures-util",
  "http 1.4.0",
@@ -7898,11 +7884,8 @@ dependencies = [
 name = "screenpipe-core"
 version = "0.4.15"
 dependencies = [
- "accessibility",
- "accessibility-sys",
  "anyhow",
  "clap",
- "core-foundation 0.10.1",
  "core-graphics 0.24.0",
  "dirs 5.0.1",
  "lazy_static",

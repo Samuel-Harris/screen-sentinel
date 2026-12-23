@@ -353,7 +353,7 @@ cp ~/.screenpipe/db.sqlite ~/.screenpipe/db.sqlite.backup
 sqlite3 ~/.screenpipe/db.sqlite "DROP TABLE _sqlx_migrations;"
 ```
 
-### set up azure ubuntu vm with display & audio
+### set up azure ubuntu vm with display
 
 ```bash
 # Set variables
@@ -378,28 +378,18 @@ az vm create \
 # Enable RDP
 az vm open-port --port 3389 --resource-group $RG_NAME --name $VM_NAME
 
-# Install xrdp, audio, and desktop environment
+# Install xrdp and desktop environment
 az vm run-command invoke \
   --resource-group $RG_NAME \
   --name $VM_NAME \
   --command-id RunShellScript \
   --scripts "
-    sudo apt update && sudo apt install -y xrdp ubuntu-desktop pulseaudio
+    sudo apt update && sudo apt install -y xrdp ubuntu-desktop
     sudo systemctl enable xrdp
     sudo adduser xrdp ssl-cert
     echo 'startxfce4' | sudo tee /etc/xrdp/startwm.sh
     sudo systemctl restart xrdp
     sudo ufw allow 3389/tcp
-  "
-
-# Enable audio redirection
-az vm run-command invoke \
-  --resource-group $RG_NAME \
-  --name $VM_NAME \
-  --command-id RunShellScript \
-  --scripts "
-    echo 'load-module module-native-protocol-tcp auth-anonymous=1' | sudo tee -a /etc/pulse/default.pa
-    sudo systemctl restart pulseaudio
   "
 
 # Get IP address
@@ -421,7 +411,7 @@ az vm user update \
   --password <new-password>
 ```
 
-now you can either dev screenpipe on linux or run screenpipe in the cloud that record your local macos. make sure to configure microsoft remote desktop to forward audio
+now you can either dev screenpipe on linux or run screenpipe in the cloud that record your local macos
 
 ## generating openapi.yaml
 
