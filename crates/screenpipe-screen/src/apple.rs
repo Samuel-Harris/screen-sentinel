@@ -196,6 +196,11 @@ pub fn perform_ocr_apple(
                     }
 
                     overall_confidence += confidence;
+                    // Without a separator, the end of one line and the start of the
+                    // next become one word, which search and redaction then miss.
+                    if !ocr_text.is_empty() {
+                        ocr_text.push('\n');
+                    }
                     ocr_text.push_str(&s);
 
                     // Apple Vision groups multiple words/lines into one observation. Tokenize

@@ -564,6 +564,9 @@ fn a11y_content_is_thin(
 /// Redact every field of an accessibility node that can hold text from the
 /// screen. The role, subrole, class, identifier and shortcut fields name the
 /// control itself, so they stay as they are.
+///
+/// Nodes are redacted one at a time, so a label and its value in two nodes,
+/// such as "password:" and the password, are redacted in the full text only.
 fn redact_tree_nodes(nodes: &[AccessibilityTreeNode]) -> Vec<AccessibilityTreeNode> {
     nodes
         .iter()

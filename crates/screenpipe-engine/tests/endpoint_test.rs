@@ -228,6 +228,71 @@ mod tests {
         }
     }
 
+    /// A number that ends one line must not run into the word that starts the
+    /// next, where the pattern for it no longer matches.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_redacts_a_number_at_the_end_of_a_line() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/number_at_line_end.png"
+        );
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let (status, body) = run_ocr_in(app, &db, image).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+
+        for query in [
+            "SELECT text FROM ocr_text",
+            "SELECT full_text AS text FROM frames",
+        ] {
+            let rows = db.execute_raw_sql(query).await.unwrap();
+            let text = rows[0]["text"].as_str().unwrap();
+            assert!(!text.contains("123-45-6789"), "{query}: {text:?}");
+            assert!(text.contains("[SSN]"), "{query}: {text:?}");
+            assert!(text.contains("Name"), "{query}: {text:?}");
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_picture_served_redacted_hides_an_address_near_its_top() {
+        let address = image::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        ))
+        .unwrap();
+        // Tall enough that a blur at the same distance from the bottom misses
+        // the address.
+        let mut picture = image::RgbaImage::from_pixel(640, 640, image::Rgba([255; 4]));
+        image::imageops::overlay(&mut picture, &address, 0, 0);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("frame.png");
+        picture.save(&path).unwrap();
+
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let (status, body) = run_ocr_in(app.clone(), &db, path.to_str().unwrap()).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let frames = db.execute_raw_sql("SELECT id FROM frames").await.unwrap();
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/frames/{}?redact_pii=true", frames[0]["id"]))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-pii-redacted"], "true");
+        let served = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let served = image::load_from_memory(&served).unwrap();
+        let (text, _, _) = screenpipe_screen::perform_ocr_apple(&served, &[]).unwrap();
+        assert!(text.contains("Contact"), "{text:?}");
+        assert!(!text.contains("user"), "{text:?}");
+        assert!(!text.contains("example"), "{text:?}");
+    }
+
     /// Apple Vision refuses an image this small, and reads a blank one.
     #[cfg(target_os = "macos")]
     #[tokio::test]
