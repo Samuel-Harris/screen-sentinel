@@ -10,8 +10,7 @@
  *
  *   - GET /health            — unauthed; the canonical "is the server up"
  *     ping the tray + permission monitor + cold-start poll already use.
- *   - get_local_api_config IPC — resolves the in-memory bearer key the
- *     server core holds; needed for any authed call.
+ *   - get_local_api_config IPC — resolves the port the server core uses.
  *
  * If the server early-returned at the permission gate, /health would
  * never respond and this spec would fail at the first request — which is
@@ -43,20 +42,16 @@ interface FetchResult {
  * route through the Tauri webview's `fetch()` here, because the frontend's
  * `lib/api.ts` sets a `screenpipe_auth=<key>` cookie on the webview's
  * document — every webview-side fetch to localhost auto-authenticates via
- * that cookie regardless of headers. From Node-side fetch there's no
- * cookie jar in scope, so `Authorization: Bearer …` (or no header at all)
- * faithfully exercises the auth middleware.
+ * that cookie. From Node-side fetch there's no cookie jar in scope, so the
+ * request reaches the server unauthenticated.
  */
-async function fetchJson(
-  url: string,
-  headers: Record<string, string> = {},
-): Promise<FetchResult> {
+async function fetchJson(url: string): Promise<FetchResult> {
   const timeoutMs = t(5_000);
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
-    const r = await fetch(url, { headers, signal: controller.signal });
+    const r = await fetch(url, { signal: controller.signal });
     let body: unknown = null;
     const text = await r.text();
     try {

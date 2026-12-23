@@ -833,7 +833,7 @@ export function PrivacySection() {
                   onClick={async () => {
                     const { confirm } = await import("@tauri-apps/plugin-dialog");
                     const confirmed = await confirm(
-                      "Regenerate API key? Existing browser extensions stay connected until you Apply & Restart, then they must reconnect with the new key.",
+                      "Regenerate API key? Existing clients stay connected until you Apply & Restart, then they must reconnect with the new key.",
                       { title: "screenpipe", kind: "info" },
                     );
                     if (!confirmed) return;
@@ -847,7 +847,7 @@ export function PrivacySection() {
                       setHasUnsavedChanges(true);
                       toast({
                         title: "API key regenerated",
-                        description: "Click Apply & Restart. Browser extensions will need to reconnect after restart.",
+                        description: "Click Apply & Restart. Clients will need to reconnect after restart.",
                       });
                     } catch (e: any) {
                       toast({

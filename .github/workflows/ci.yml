@@ -246,8 +246,6 @@ jobs:
           AWS_LC_SYS_PREBUILT_NASM: "1"
         run: cargo test -p screenpipe-engine --lib pii_redaction_tests --release --target x86_64-pc-windows-msvc
 
-      # pipes_test removed — pipe manager system deleted in #2212
-
   test-macos:
     runs-on: macos-latest
     steps:

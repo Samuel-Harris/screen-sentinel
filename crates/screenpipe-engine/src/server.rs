@@ -499,7 +499,7 @@ impl SCServer {
                                     .map(|s| s.eq_ignore_ascii_case("websocket"))
                                     .unwrap_or(false);
                                 if upgrade {
-                                    // Browser extensions / MCP clients reconnect on a fixed
+                                    // MCP clients reconnect on a fixed
                                     // interval without holding the auth token, so this fires
                                     // ~2 880×/day in steady state. The 403 response already
                                     // tells the caller what's wrong — keep the log line
