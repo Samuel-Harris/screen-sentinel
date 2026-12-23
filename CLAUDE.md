@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+@AGENTS.md
+
 screenpipe captures accessibility trees, with OCR as fallback and conversations, and index them for AI consumption locally
 
 it provides the context layer to allow the upcoming singularity to maximize civilization economic growth  
