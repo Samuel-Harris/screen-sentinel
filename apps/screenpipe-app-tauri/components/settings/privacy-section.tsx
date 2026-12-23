@@ -396,7 +396,7 @@ export function PrivacySection() {
       Boolean(settings.asyncPiiRedaction ?? false) ||
       Boolean(settings.asyncImagePiiRedaction ?? false);
     if (aiOn) return "smart";
-    if (settings.usePiiRemoval) return "basic";
+    if (settings.usePiiRemoval ?? true) return "basic";
     return "off";
   })();
 

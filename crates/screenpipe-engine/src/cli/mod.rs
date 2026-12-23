@@ -176,8 +176,17 @@ pub struct RecordArgs {
     #[arg(short = 'l', long, value_enum)]
     pub language: Vec<Language>,
 
-    /// Enable PII removal
-    #[arg(long, default_value_t = true)]
+    /// Redact emails, phone numbers, card numbers, API keys and other PII from
+    /// on-screen text with regular expressions. On by default. Pass
+    /// `--use-pii-removal=false` to store the text as captured. Without this
+    /// flag, a saved setting applies.
+    #[arg(
+        long,
+        action = clap::ArgAction::Set,
+        num_args = 0..=1,
+        default_missing_value = "true",
+        default_value_t = true
+    )]
     pub use_pii_removal: bool,
 
     /// Enable the async PII reconciliation worker. Runs a background
@@ -1330,6 +1339,50 @@ mod tests {
             !settings.use_pii_removal,
             "absent CLI defaults must not overwrite app settings"
         );
+    }
+
+    fn resolve_pii_removal(flags: &[&str], saved_settings: Option<serde_json::Value>) -> bool {
+        let argv = [&["screenpipe", "record"], flags].concat();
+        let matches = Cli::command()
+            .try_get_matches_from(&argv)
+            .unwrap_or_else(|e| panic!("{argv:?} should parse: {e}"));
+        let sources = RecordArgSources::from_cli_matches(&matches);
+        let Command::Record(args) = Cli::try_parse_from(&argv).unwrap().command else {
+            panic!("expected Record command");
+        };
+
+        let Some(saved) = saved_settings else {
+            return args.to_recording_settings().use_pii_removal;
+        };
+        let dir = tempfile::tempdir().unwrap();
+        store_file::write_store_for(dir.path(), &serde_json::json!({ "settings": saved })).unwrap();
+        let mut settings = load_recording_settings_from_store(dir.path())
+            .unwrap()
+            .unwrap();
+        args.apply_explicit_overrides(&mut settings, &sources);
+        settings.use_pii_removal
+    }
+
+    #[test]
+    fn test_pii_removal_flag_and_saved_setting() {
+        let unset = || Some(serde_json::json!({}));
+        let on = || Some(serde_json::json!({ "usePiiRemoval": true }));
+        let off = || Some(serde_json::json!({ "usePiiRemoval": false }));
+
+        let cases: [(&[&str], [bool; 4]); 4] = [
+            (&[], [true, true, true, false]),
+            (&["--use-pii-removal"], [true; 4]),
+            (&["--use-pii-removal=true"], [true; 4]),
+            (&["--use-pii-removal=false"], [false; 4]),
+        ];
+        for (flags, expected) in cases {
+            let actual =
+                [None, unset(), on(), off()].map(|saved| resolve_pii_removal(flags, saved));
+            assert_eq!(
+                actual, expected,
+                "{flags:?} with [no store, key absent, saved true, saved false]"
+            );
+        }
     }
 
     #[test]

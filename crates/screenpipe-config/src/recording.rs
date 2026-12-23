@@ -320,7 +320,7 @@ impl Default for RecordingSettings {
             disable_clipboard_capture: true,
             disable_keyboard_capture: true,
             languages: vec![],
-            use_pii_removal: false,
+            use_pii_removal: true,
             async_pii_redaction: false,
             async_image_pii_redaction: false,
             pii_redaction_labels: default_pii_redaction_labels(),
@@ -383,6 +383,25 @@ mod tests {
         assert_eq!(settings.port, 3030);
         assert_eq!(settings.video_quality, "balanced");
         assert!(settings.ignore_incognito_windows);
+    }
+
+    #[test]
+    fn pii_removal_is_on_unless_saved_off() {
+        for (saved, expected) in [
+            ("{}", true),
+            (r#"{"usePiiRemoval": true}"#, true),
+            (r#"{"usePiiRemoval": false}"#, false),
+        ] {
+            let settings: RecordingSettings = serde_json::from_str(saved).unwrap();
+            assert_eq!(
+                settings.use_pii_removal, expected,
+                "saved settings: {saved}"
+            );
+        }
+
+        let defaults = RecordingSettings::default();
+        assert!(!defaults.async_pii_redaction);
+        assert!(!defaults.async_image_pii_redaction);
     }
 
     #[test]

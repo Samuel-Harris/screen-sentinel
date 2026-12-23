@@ -5,6 +5,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 
+const saved = vi.hoisted(() => ({ settings: {} as Record<string, unknown> }));
+
 vi.mock("@/lib/hooks/use-settings", () => ({
   useSettings: () => ({
     settings: {
@@ -12,6 +14,7 @@ vi.mock("@/lib/hooks/use-settings", () => ({
       ignoredWindows: [],
       includedWindows: [],
       ignoredUrls: ["private-bank.com", "typed-by-hand.org"],
+      ...saved.settings,
     },
     updateSettings: vi.fn(),
   }),
@@ -36,7 +39,10 @@ vi.mock("@/lib/utils/tauri", () => ({
 
 import { PrivacySection } from "./privacy-section";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  saved.settings = {};
+});
 
 describe("PrivacySection", () => {
   it("shows ignored sites without asking anyone for their icons", async () => {
@@ -53,5 +59,21 @@ describe("PrivacySection", () => {
 
     expect(await screen.findByText("private-bank.com")).toBeInTheDocument();
     expect(screen.queryByText("Analytics")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["on when nothing is saved", {}, true],
+    ["on when saved on", { usePiiRemoval: true }, true],
+    ["off when saved off", { usePiiRemoval: false }, false],
+  ])("shows PII removal %s, without the AI model", async (_name, settings, on) => {
+    saved.settings = settings;
+    const { container } = render(<PrivacySection />);
+
+    expect(await screen.findByText("private-bank.com")).toBeInTheDocument();
+    expect(container.querySelector("#usePiiRemoval")).toHaveAttribute(
+      "aria-checked",
+      String(on),
+    );
+    expect(screen.queryByText("Fields to redact")).not.toBeInTheDocument();
   });
 });
