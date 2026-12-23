@@ -16,7 +16,7 @@ RUN apt-get update && apt-get install -y \
     # Build tools for Rust
     build-essential pkg-config curl git \
     # Screenpipe native deps
-    libssl-dev libasound2-dev libavcodec-dev libavformat-dev \
+    libssl-dev libavcodec-dev libavformat-dev \
     libavutil-dev libswresample-dev libavdevice-dev \
     libxdo-dev libdbus-1-dev libxcb1-dev libxcb-randr0-dev \
     libx11-dev libxi-dev libxtst-dev libclang-dev \

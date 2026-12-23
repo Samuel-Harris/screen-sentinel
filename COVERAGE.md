@@ -25,7 +25,7 @@ results and `cargo llvm-cov` data on top when judging release confidence.
 | Platform | Specs | Declared tests | Weighted points | Layers | Features | Critical score |
 | --- | --- | --- | --- | --- | --- | --- |
 | windows | 25 | 111 | 92.0 | 11 | 33 | 89% |
-| macos | 26 | 87 | 70.0 | 11 | 34 | 89% |
+| macos | 26 | 87 | 70.0 | 11 | 33 | 89% |
 | linux | 22 | 81 | 68.0 | 10 | 31 | 89% |
 
 ### Core Engine

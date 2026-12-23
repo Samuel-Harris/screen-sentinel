@@ -19,7 +19,6 @@
             "ffmpeg\\bin\\*.dll": "./",
             "ffmpeg\\lib\\*": "./",
             "onnxruntime*\\lib\\onnxruntime.dll": "./",
-            "openblas\\bin\\*.dll": "./",
             "vcredist\\*.dll": "./",
             "assets/*": "./assets/"
         }

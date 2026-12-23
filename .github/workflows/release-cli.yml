@@ -121,7 +121,6 @@ jobs:
           export RUSTFLAGS="-C link-arg=-Wl,-rpath,@executable_path/../lib -C link-arg=-Wl,-rpath,@loader_path/../lib"
           # Fix i8mm build error - force M1 compatible architecture
           # -U__ARM_FEATURE_MATMUL_INT8 undefines i8mm macro
-          # See: https://github.com/ggml-org/whisper.cpp/issues/3427
           if [[ "${{ matrix.target }}" == "aarch64-apple-darwin" ]]; then
             export CFLAGS="-mcpu=apple-m1 -U__ARM_FEATURE_MATMUL_INT8"
             export CXXFLAGS="-mcpu=apple-m1 -U__ARM_FEATURE_MATMUL_INT8"
@@ -293,16 +292,6 @@ jobs:
           $env:Path = "$wgetDir;$env:Path"
           echo "$wgetDir" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-
-      - name: Setup OpenBLAS
-        shell: pwsh
-        run: |
-          cd apps/screenpipe-app-tauri
-          bun scripts/setup_openblas.js
-          "OPENBLAS_PATH=${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/openblas" | Out-File -FilePath $env:GITHUB_ENV -Append
-
       - name: Shorten target dir to avoid MAX_PATH
         shell: powershell
         run: |
@@ -324,17 +313,8 @@ jobs:
           RUSTFLAGS: ""
           CFLAGS: "/arch:AVX2"
           CXXFLAGS: "/arch:AVX2"
-          # whisper-rs build.rs passes GGML_* env vars as cmake defines.
-          # CMAKE_ARGS string was ignored — these individual vars actually work.
-          GGML_NATIVE: "OFF"
-          GGML_AVX512: "OFF"
-          GGML_AVX512_VBMI: "OFF"
-          GGML_AVX512_VNNI: "OFF"
-          GGML_AVX512_BF16: "OFF"
-          CMAKE_ARGS: "-DGGML_NATIVE=OFF -DGGML_AVX512=OFF -DGGML_AVX512_VBMI=OFF -DGGML_AVX512_VNNI=OFF -DGGML_AVX512_BF16=OFF -DCMAKE_C_FLAGS=/arch:AVX2 -DCMAKE_CXX_FLAGS=/arch:AVX2"
           ORT_STRATEGY: system
           ORT_LIB_LOCATION: ${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/onnxruntime-win-x64-1.22.0
-          OPENBLAS_PATH: ${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/openblas
           # Use prebuilt NASM objects on Windows: https://aws.github.io/aws-lc-rs/requirements/windows.html#prebuilt-nasm-objects
           AWS_LC_SYS_PREBUILT_NASM: "1"
         run: |
@@ -409,11 +389,6 @@ jobs:
             $ortDll = "apps/screenpipe-app-tauri/src-tauri/onnxruntime-win-x64-1.22.0/lib/onnxruntime.dll"
           }
           Copy-Item $ortDll "$packageDir/bin/"
-          # Copy OpenBLAS DLL(s) for qwen3-asr (libopenblas.dll or openblas.dll)
-          $openblasBin = "apps/screenpipe-app-tauri/src-tauri/openblas/bin"
-          if (Test-Path $openblasBin) {
-            Copy-Item "$openblasBin/*.dll" "$packageDir/bin/" -Force
-          }
           # Bundle VC++ runtime DLLs required by onnxruntime.dll (dynamic CRT).
           # These MUST ship: a missing one causes STATUS_DLL_INIT_FAILED
           # (0xC0000142) on customer machines without the VC++ redistributable.
@@ -485,7 +460,6 @@ jobs:
             libavformat-dev \
             libavutil-dev \
             libswscale-dev \
-            libasound2-dev \
             libdbus-1-dev \
             libxcb1-dev \
             libxcb-render0-dev \
@@ -505,14 +479,7 @@ jobs:
             libwayland-dev \
             libpipewire-0.3-dev \
             libgbm-dev \
-            libegl-dev \
-            libopenblas-dev
-          # antirez-asr-sys build script emits -llibopenblas (double lib prefix).
-          # Create a symlink so the linker can find it.
-          sudo mkdir -p /usr/lib/x86_64-linux-gnu/openblas/lib
-          sudo ln -sf /usr/lib/x86_64-linux-gnu/libopenblas.so /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.so
-          sudo ln -sf /usr/lib/x86_64-linux-gnu/libopenblas.a /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.a
-          echo "OPENBLAS_PATH=/usr/lib/x86_64-linux-gnu/openblas" >> $GITHUB_ENV
+            libegl-dev
 
       - uses: actions/cache@v4
         with:
@@ -595,7 +562,7 @@ jobs:
           tar -xzf artifacts/screenpipe-macos-aarch64-apple-darwin/screenpipe-*.tar.gz -C /tmp/darwin-arm64
           cp /tmp/darwin-arm64/bin/screenpipe packages/cli/screenpipe-darwin-arm64/bin/ 2>/dev/null || \
             (cd artifacts/screenpipe-macos-aarch64-apple-darwin && tar -xzf screenpipe-*.tar.gz && cp bin/screenpipe ../../packages/cli/screenpipe-darwin-arm64/bin/)
-          # Bundle mlx.metallib for Parakeet MLX GPU support
+          # Bundle mlx.metallib for the RF-DETR image redactor (rfdetr-mlx feature)
           cp /tmp/darwin-arm64/bin/mlx.metallib packages/cli/screenpipe-darwin-arm64/bin/ 2>/dev/null || \
             (cd artifacts/screenpipe-macos-aarch64-apple-darwin && cp bin/mlx.metallib ../../packages/cli/screenpipe-darwin-arm64/bin/ 2>/dev/null) || \
             echo "⚠️ mlx.metallib not found in artifact"

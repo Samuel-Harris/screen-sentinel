@@ -58,7 +58,6 @@ The E2E launcher also moves the app-local focus/notification server to
 - **Rust** stable (x86_64-pc-windows-msvc) — `rustup target add x86_64-pc-windows-msvc`
 - **MSVC build tools** — Visual Studio 2022 Build Tools with C++ workload
 - **ONNX Runtime** — the pre_build script downloads this automatically during `bun tauri build`
-- No Scream audio driver needed for local runs (only required in CI for audio capture tests)
 
 ### Step-by-step (PowerShell)
 
