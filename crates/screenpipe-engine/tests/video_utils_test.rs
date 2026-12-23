@@ -157,7 +157,8 @@ async fn test_extract_frames_and_ocr() -> Result<()> {
     // perform ocr using apple native (macos only)
     #[cfg(target_os = "macos")]
     {
-        let (text, _, confidence) = perform_ocr_apple(&captured_window.image, &[Language::English]);
+        let (text, _, confidence) =
+            perform_ocr_apple(&captured_window.image, &[Language::English]).unwrap();
 
         println!("ocr confidence: {}", confidence.unwrap_or(0.0));
         println!("extracted text: {}", text);

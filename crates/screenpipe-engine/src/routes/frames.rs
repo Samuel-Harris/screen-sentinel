@@ -15,7 +15,7 @@ use screenpipe_core::pii_removal::detect_pii_regions;
 use screenpipe_db::TextPosition;
 
 use image::GenericImageView;
-use screenpipe_screen::{NoOcrEngine, OcrEngine};
+use screenpipe_screen::{run_ocr, NoOcrEngine};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{
@@ -928,12 +928,15 @@ pub async fn run_frame_ocr(
         }
     };
 
-    let (ocr_text, ocr_text_json, engine) = recognize_text(image).await.map_err(|e| {
+    let image = Arc::new(image);
+    let (ocr_text, ocr_text_json, engine) = run_ocr(image, vec![]).await.map_err(|e| {
         error!("On-demand OCR for frame {} failed: {}", frame_id, e);
-        (
-            StatusCode::NOT_IMPLEMENTED,
-            JsonResponse(json!({ "error": e.to_string() })),
-        )
+        let status = if e.is::<NoOcrEngine>() {
+            StatusCode::NOT_IMPLEMENTED
+        } else {
+            StatusCode::INTERNAL_SERVER_ERROR
+        };
+        (status, JsonResponse(json!({ "error": e.to_string() })))
     })?;
 
     // Store in DB for future reads (ignore errors — the result is still returned)
@@ -962,39 +965,6 @@ pub async fn run_frame_ocr(
         frame_id,
         text_positions,
     }))
-}
-
-/// Returns the text in `image`, its bounding boxes as JSON, and the engine that read it.
-#[cfg_attr(
-    not(any(target_os = "macos", target_os = "windows")),
-    allow(unused_variables)
-)]
-async fn recognize_text(
-    image: image::DynamicImage,
-) -> Result<(String, String, OcrEngine), NoOcrEngine> {
-    let engine = OcrEngine::platform_default()?;
-
-    #[cfg(target_os = "macos")]
-    let (text, json) = tokio::task::spawn_blocking(move || {
-        let (text, json, _confidence) = screenpipe_screen::perform_ocr_apple(&image, &[]);
-        (text, json)
-    })
-    .await
-    .unwrap_or_else(|_| (String::new(), "[]".to_string()));
-
-    #[cfg(target_os = "windows")]
-    let (text, json) = match screenpipe_screen::perform_ocr_windows(&image, &[]).await {
-        Ok((text, json, _confidence)) => (text, json),
-        Err(e) => {
-            error!("Windows on-demand OCR failed: {}", e);
-            (String::new(), "[]".to_string())
-        }
-    };
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    let (text, json): (String, String) = Err(NoOcrEngine)?;
-
-    Ok((text, json, engine))
 }
 
 /// Apply PII redaction to a frame image

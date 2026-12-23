@@ -20,7 +20,7 @@ pub mod ocr_cache;
 pub mod utils;
 #[cfg(target_os = "macos")]
 pub use apple::perform_ocr_apple;
-pub use core::RealtimeVisionEvent;
+pub use core::{run_ocr, RealtimeVisionEvent};
 pub use metrics::{MetricsSnapshot, PipelineMetrics};
 pub use utils::{NoOcrEngine, OcrEngine};
 pub mod capture_screenshot_by_window;

@@ -119,13 +119,8 @@ mod tests {
         }
     }
 
-    #[tokio::test]
-    async fn on_demand_ocr_returns_text_or_an_error_but_never_empty_text() {
+    async fn run_ocr_on_snapshot(image: &str) -> (StatusCode, serde_json::Value) {
         let (app, db) = setup_test_app().await;
-        let image = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../screenpipe-screen/tests/testing_OCR.png"
-        );
         let frame_id = db
             .insert_snapshot_frame_with_ocr(
                 "monitor_1",
@@ -160,7 +155,16 @@ mod tests {
             .unwrap();
         let status = response.status();
         let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
-        let body: serde_json::Value = serde_json::from_slice(&body).unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    #[tokio::test]
+    async fn on_demand_ocr_returns_text_or_an_error_but_never_empty_text() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../screenpipe-screen/tests/testing_OCR.png"
+        );
+        let (status, body) = run_ocr_on_snapshot(image).await;
 
         if cfg!(any(target_os = "macos", target_os = "windows")) {
             assert_eq!(status, StatusCode::OK);
@@ -169,6 +173,19 @@ mod tests {
             assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
             let error = body["error"].as_str().unwrap();
             assert!(error.contains("no OCR engine is available"), "{error}");
+        }
+    }
+
+    /// Apple Vision refuses an image this small, and reads a blank one.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_tells_a_failure_from_a_picture_without_text() {
+        let dir = tempfile::tempdir().unwrap();
+        for (size, expected) in [(1, 500), (100, 200)] {
+            let path = dir.path().join(format!("{size}.png"));
+            image::RgbImage::new(size, size).save(&path).unwrap();
+            let (status, body) = run_ocr_on_snapshot(path.to_str().unwrap()).await;
+            assert_eq!(status.as_u16(), expected, "{size}px: {body}");
         }
     }
 

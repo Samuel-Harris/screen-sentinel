@@ -175,42 +175,22 @@ pub async fn paired_capture(
             .unwrap_or(false);
 
     // Run OCR when: no a11y text, app prefers OCR, OR a11y text is thin (hybrid)
-    let (ocr_text, ocr_text_json) = if !has_accessibility_text || a11y_is_thin {
-        // Windows native OCR is async, so call it directly (not inside spawn_blocking)
-        #[cfg(target_os = "windows")]
-        let raw = {
-            match screenpipe_screen::perform_ocr_windows(&ctx.image, &ctx.languages).await {
-                Ok((text, json, _confidence)) => (text, json),
-                Err(e) => {
-                    warn!("windows OCR failed: {}", e);
-                    (String::new(), "[]".to_string())
-                }
-            }
-        };
-        // Apple OCR is sync, use spawn_blocking with semaphore to limit
-        // concurrent OCR and avoid CPU spikes on multi-monitor setups.
+    let (ocr_text, ocr_text_json, ocr_engine) = if !has_accessibility_text || a11y_is_thin {
         #[cfg(target_os = "macos")]
-        let raw = {
-            let _permit = ocr_semaphore().acquire().await.unwrap();
-            let image_for_ocr = ctx.image.clone();
-            let languages = ctx.languages.clone();
-            tokio::task::spawn_blocking(move || {
-                let (text, json, _confidence) =
-                    screenpipe_screen::perform_ocr_apple(&image_for_ocr, &languages);
-                (text, json)
-            })
-            .await
-            .unwrap_or_else(|_| (String::new(), "[]".to_string()))
-        };
-        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-        let raw: (String, String) = Err(screenpipe_screen::NoOcrEngine)?;
-
-        // Strip editor gutter noise (see strip_gutter_noise doc). Applied to
-        // the flat text but NOT to text_json — the JSON carries per-box OCR
-        // coordinates which downstream overlay/highlight UIs need intact.
-        (strip_gutter_noise(&raw.0), raw.1)
+        let _permit = ocr_semaphore().acquire().await.unwrap();
+        match screenpipe_screen::run_ocr(ctx.image.clone(), ctx.languages.clone()).await {
+            // Strip editor gutter noise (see strip_gutter_noise doc). Applied to
+            // the flat text but NOT to text_json — the JSON carries per-box OCR
+            // coordinates which downstream overlay/highlight UIs need intact.
+            Ok((text, json, engine)) => (strip_gutter_noise(&text), json, format!("{engine:?}")),
+            Err(e) if e.is::<screenpipe_screen::NoOcrEngine>() => return Err(e),
+            Err(e) => {
+                warn!("OCR failed, storing the frame without OCR text: {e}");
+                (String::new(), "[]".to_string(), String::new())
+            }
+        }
     } else {
-        (String::new(), "[]".to_string())
+        (String::new(), "[]".to_string(), String::new())
     };
 
     // --- Extract data from tree snapshot, fall back to OCR text ---
@@ -298,17 +278,11 @@ pub async fn paired_capture(
     };
 
     // Insert snapshot frame + OCR text positions in a single transaction.
-    // No other platform gets this far with OCR text.
-    let ocr_engine_name = if cfg!(target_os = "windows") {
-        "WindowsNative"
-    } else {
-        "AppleNative"
-    };
     let ocr_data = if !sanitized_ocr_text.is_empty() {
         Some((
             sanitized_ocr_text.as_str(),
             sanitized_ocr_json.as_str(),
-            ocr_engine_name,
+            ocr_engine.as_str(),
         ))
     } else {
         None

@@ -2208,7 +2208,6 @@ pub async fn perform_ocr_on_image(
     image_base64: String,
 ) -> Result<String, String> {
     use crate::store::SettingsStore;
-    use screenpipe_screen::{NoOcrEngine, OcrEngine};
 
     use base64::Engine;
     let image_data = base64::engine::general_purpose::STANDARD
@@ -2231,15 +2230,9 @@ pub async fn perform_ocr_on_image(
         .filter_map(|s| s.parse().ok())
         .collect();
 
-    let ocr_engine: OcrEngine = store
-        .ocr_engine
-        .parse()
-        .map_err(|e: NoOcrEngine| e.to_string())?;
-
-    let (text, _text_json, _confidence) =
-        screenpipe_screen::core::perform_ocr_with_engine(&ocr_engine, &img, languages)
-            .await
-            .map_err(|e| format!("ocr failed: {}", e))?;
+    let (text, _, _) = screenpipe_screen::run_ocr(std::sync::Arc::new(img), languages)
+        .await
+        .map_err(|e| format!("ocr failed: {}", e))?;
 
     Ok(text)
 }

@@ -88,7 +88,7 @@ fn bench_apple_vision_ocr(c: &mut Criterion) {
 
     group.bench_function(BenchmarkId::new("Performance", ""), |b| {
         b.iter(|| {
-            let result = perform_ocr_apple(black_box(&image), &[]);
+            let result = perform_ocr_apple(black_box(&image), &[]).unwrap();
             assert!(!result.0.is_empty(), "OCR failed");
         })
     });
@@ -110,7 +110,7 @@ fn bench_apple_vision_ocr_with_accuracy(c: &mut Criterion) {
 
             for _ in 0..iters {
                 let start = std::time::Instant::now();
-                let result = perform_ocr_apple(black_box(&image), &[]);
+                let result = perform_ocr_apple(black_box(&image), &[]).unwrap();
                 total_duration += start.elapsed();
 
                 let accuracy = calculate_accuracy(&result.0, EXPECTED_KEYWORDS);

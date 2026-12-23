@@ -26,7 +26,7 @@ mod tests {
         let rgb_image = image.to_rgb8();
         println!("RGB image dimensions: {:?}", rgb_image.dimensions());
 
-        let (ocr_text, _, _) = perform_ocr_apple(&image, &[]);
+        let (ocr_text, _, _) = perform_ocr_apple(&image, &[]).unwrap();
 
         println!("OCR text: {:?}", ocr_text);
         assert!(
@@ -46,7 +46,7 @@ mod tests {
         let image = image::open(&path).expect("Failed to open Chinese test image");
         println!("Image dimensions: {:?}", image.dimensions());
 
-        let (ocr_text, _, _) = perform_ocr_apple(&image, &[Language::Chinese]);
+        let (ocr_text, _, _) = perform_ocr_apple(&image, &[Language::Chinese]).unwrap();
 
         println!("OCR text: {:?}", ocr_text);
         assert!(
