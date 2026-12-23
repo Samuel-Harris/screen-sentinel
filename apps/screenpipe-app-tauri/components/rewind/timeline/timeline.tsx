@@ -11,7 +11,7 @@ import { createPortal } from "react-dom";
 import { cn } from "@/lib/utils";
 import { AppContextPopover } from "./app-context-popover";
 import { TimelineTagToolbar } from "./timeline-tag-toolbar";
-import { extractDomain, BrowserIcon } from "./favicon-utils";
+import { extractDomain } from "./extract-domain";
 import { localFetch } from "@/lib/api";
 
 // Global cache: preloads app-icon images so they render instantly on scroll.
@@ -1432,48 +1432,36 @@ export const TimelineSlider = ({
 											);
 										}}
 									>
-										{group.topDomains && group.topDomains.length > 0 ? (
+										{(group.topDomains?.length ? [group.appName] : group.appNames.slice(0, 2)).map((appName, idx) => (
 											<motion.div
+												key={`${appName}-${idx}`}
 												className="w-5 h-5 rounded-md flex-shrink-0 overflow-hidden flex items-center justify-center"
-												style={{ backgroundColor: appNameToColor(group.appName, 0.3) }}
-												variants={{ collapsed: { scale: 1 }, expanded: { scale: 1.15 } }}
+												style={{
+													zIndex: 10 - idx,
+													position: 'relative',
+													backgroundColor: appNameToColor(appName, 0.3),
+												}}
+												variants={{
+													collapsed: {
+														marginTop: idx === 0 ? 0 : -6,
+														scale: 1
+													},
+													expanded: {
+														marginTop: idx === 0 ? 0 : 3,
+														scale: 1.15
+													}
+												}}
 												transition={{ type: "spring", stiffness: 400, damping: 25 }}
 											>
-												<BrowserIcon appName={group.appName} className="w-full h-full rounded-sm object-cover" />
-											</motion.div>
-										) : (
-											// Non-browser group (or no URLs): show app icons
-											group.appNames.slice(0, 2).map((appName, idx) => (
-												<motion.div
-													key={`${appName}-${idx}`}
-													className="w-5 h-5 rounded-md flex-shrink-0 overflow-hidden flex items-center justify-center"
-													style={{
-														zIndex: 10 - idx,
-														position: 'relative',
-														backgroundColor: appNameToColor(appName, 0.3),
-													}}
-													variants={{
-														collapsed: {
-															marginTop: idx === 0 ? 0 : -6,
-															scale: 1
-														},
-														expanded: {
-															marginTop: idx === 0 ? 0 : 3,
-															scale: 1.15
-														}
-													}}
-													transition={{ type: "spring", stiffness: 400, damping: 25 }}
+												<CachedAppIcon appName={appName} />
+												<span
+													className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-white/90 pointer-events-none"
+													style={{ zIndex: -1 }}
 												>
-													<CachedAppIcon appName={appName} />
-													<span
-														className="absolute inset-0 flex items-center justify-center text-[8px] font-bold text-white/90 pointer-events-none"
-														style={{ zIndex: -1 }}
-													>
-														{appName.charAt(0).toUpperCase()}
-													</span>
-												</motion.div>
-											))
-										)}
+													{appName.charAt(0).toUpperCase()}
+												</span>
+											</motion.div>
+										))}
 									</motion.div>
 								)}
 
@@ -1611,15 +1599,7 @@ export const TimelineSlider = ({
 													}}
 												>
 													<div className="flex items-center gap-2 mb-1">
-														{(() => {
-															// Use frame's own browser_url, or fall back to group's top domain
-															const browserUrl = frame.devices?.find(d => d.metadata?.browser_url)?.metadata?.browser_url;
-															const domain = browserUrl ? extractDomain(browserUrl) : group.topDomains?.[0] ?? null;
-															if (domain) {
-																return <BrowserIcon appName={group.appName} size={16} className="w-4 h-4 rounded" />;
-															}
-															return <CachedAppIcon appName={group.appName} className="w-4 h-4 rounded object-contain" />;
-														})()}
+														<CachedAppIcon appName={group.appName} className="w-4 h-4 rounded object-contain" />
 														<p className="font-medium text-popover-foreground">
 															{(() => {
 																const browserUrl = frame.devices?.find(d => d.metadata?.browser_url)?.metadata?.browser_url;

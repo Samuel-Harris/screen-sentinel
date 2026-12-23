@@ -137,7 +137,6 @@ async fn apply_shortcuts(app: &AppHandle, config: &ShortcutConfig) -> Result<(),
                 return;
             }
             info!("show shortcut triggered - attempting to show/hide main overlay");
-            let _ = app.emit("shortcut-show", ());
             {
                 use crate::store::SettingsStore;
                 use crate::window::main_label_for_mode;

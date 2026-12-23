@@ -853,8 +853,7 @@ fn handle_menu_event(app_handle: &AppHandle, event: tauri::menu::MenuEvent) {
         "show" => {
             let app = app_handle.clone();
             let _ = app_handle.run_on_main_thread(move || {
-                show_main_window(app.clone());
-                let _ = app.emit("tray-show-timeline", ());
+                show_main_window(app);
             });
         }
         "show_search" => {
@@ -863,7 +862,6 @@ fn handle_menu_event(app_handle: &AppHandle, event: tauri::menu::MenuEvent) {
             let _ = app_handle.run_on_main_thread(move || {
                 hide_main_window(app.clone());
                 let _ = ShowRewindWindow::Search { query: None }.show(&app);
-                let _ = app.emit("tray-show-search", ());
             });
         }
         "start_recording" | "stop_recording" | "toggle_recording" => {
