@@ -113,12 +113,6 @@ paths:
           type: string
         in: query
         style: form
-      - name: machine_id
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
       responses:
         '200':
           description: OK
@@ -1719,9 +1713,6 @@ components:
           type: integer
         fps:
           type: number
-        machine_id:
-          nullable: true
-          type: string
         ocr_entries:
           type: array
           items:
@@ -1731,7 +1722,6 @@ components:
       - timestamp
       - offset_index
       - fps
-      - machine_id
       - ocr_entries
     FrameElementsQuery:
       type: object
@@ -2586,9 +2576,6 @@ components:
         device_name:
           nullable: true
           type: string
-        machine_id:
-          nullable: true
-          type: string
       required:
       - q
       - limit
@@ -2606,7 +2593,6 @@ components:
       - browser_url
       - max_content_length
       - device_name
-      - machine_id
     SearchResponse:
       type: object
       properties:
