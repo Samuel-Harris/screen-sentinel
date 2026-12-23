@@ -29,7 +29,6 @@ const SUITES = [
   { name: "recording", file: "test-recording.ts" },
   { name: "permissions", file: "test-permissions.ts" },
   { name: "onboarding", file: "test-onboarding.ts" },
-  { name: "chat", file: "test-chat.ts" },
   { name: "tray", file: "test-tray.ts" },
   { name: "windows", file: "test-windows.ts" },
   { name: "capture-fidelity", file: "test-capture-fidelity.ts" },

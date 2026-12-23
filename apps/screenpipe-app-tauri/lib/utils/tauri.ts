@@ -54,9 +54,6 @@ async checkBrowsersAutomationPermission() : Promise<boolean> {
 async checkInputMonitoringPermissionCmd() : Promise<OSPermissionStatus> {
     return await TAURI_INVOKE("check_input_monitoring_permission_cmd");
 },
-async checkPermission(permission: OSPermission) : Promise<OSPermissionStatus> {
-    return await TAURI_INVOKE("check_permission", { permission });
-},
 /**
  * Check only screen recording permission (no dialog trigger)
  * Uses CGPreflightScreenCaptureAccess which is safe to poll repeatedly
@@ -222,12 +219,6 @@ async getAppServerConfig() : Promise<JsonValue> {
  */
 async getBootPhase() : Promise<BootPhaseSnapshot> {
     return await TAURI_INVOKE("get_boot_phase");
-},
-/**
- * Returns per-browser automation permission status for all installed Chromium browsers.
- */
-async getBrowsersAutomationStatus() : Promise<BrowserAutomationStatus[]> {
-    return await TAURI_INVOKE("get_browsers_automation_status");
 },
 async getDiskUsage(forceRefresh: boolean | null, dataDir: string | null) : Promise<Result<JsonValue, string>> {
     try {
@@ -498,14 +489,6 @@ async openViewerWindow(path: string) : Promise<Result<null, string>> {
     else return { status: "error", error: e  as any };
 }
 },
-async openWindowsShellTarget(target: string) : Promise<Result<null, string>> {
-    try {
-    return { status: "ok", data: await TAURI_INVOKE("open_windows_shell_target", { target }) };
-} catch (e) {
-    if(e instanceof Error) throw e;
-    else return { status: "error", error: e  as any };
-}
-},
 /**
  * Perform OCR on a base64-encoded PNG image crop, using the user's configured OCR engine.
  */
@@ -609,13 +592,6 @@ async requestInputMonitoringPermission() : Promise<OSPermissionStatus> {
 },
 async requestPermission(permission: OSPermission) : Promise<void> {
     await TAURI_INVOKE("request_permission", { permission });
-},
-/**
- * Request automation permission for a single browser by name.
- * Returns the new status: "granted", "denied", or "not_asked".
- */
-async requestSingleBrowserAutomation(browserName: string) : Promise<string> {
-    return await TAURI_INVOKE("request_single_browser_automation", { browserName });
 },
 /**
  * Reset a permission using tccutil and re-request it
@@ -1020,11 +996,6 @@ error: string | null;
  * show "X minutes" on slow migrations.
  */
 sinceEpochSecs: number }
-/**
- * Per-browser automation status: "granted", "denied", or "not_asked".
- * Also includes whether the browser is currently running.
- */
-export type BrowserAutomationStatus = { name: string; status: string; running: boolean }
 export type BrowserLogEntry = { level: string; message: string }
 export type CacheFile = { path: string; label: string; size_bytes: number }
 export type Credits = { amount: number }

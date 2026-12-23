@@ -31,7 +31,7 @@ if (IS_MACOS) {
     await assertLoaded();
   });
 
-  const sections = ["General", "Recording", "AI", "Shortcuts", "Account", "Disk", "Connections", "Feedback"];
+  const sections = ["General", "Recording", "AI", "Shortcuts", "Account", "Disk", "Feedback"];
   for (const section of sections) {
     await test(`${section.toLowerCase()} section loads`, async () => {
       await navigateTo(section);

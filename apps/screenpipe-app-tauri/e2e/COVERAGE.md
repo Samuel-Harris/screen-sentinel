@@ -7,8 +7,8 @@ and layer declared in the manifest, weighted by confidence and criticality.
 - Manifest: `e2e/coverage-map.json`
 - Specs directory: `e2e/specs`
 - Mapped specs: 30
-- Declared test blocks: 121
-- Weighted coverage points: 98.0
+- Declared test blocks: 118
+- Weighted coverage points: 95.0
 
 Confidence weights: strong=1.0, partial=0.7, conditional=0.4, smoke=0.3.
 Criticality weights: high=1.0, medium=0.7, low=0.4.
@@ -19,7 +19,7 @@ can execute more runtime cases than this number shows.
 
 | Platform | Specs | Declared tests | Weighted points | Layers | Features | Critical score |
 | --- | --- | --- | --- | --- | --- | --- |
-| windows | 26 | 115 | 96.0 | 13 | 37 | 89% |
+| windows | 26 | 112 | 93.0 | 12 | 35 | 89% |
 | macos | 27 | 88 | 71.0 | 12 | 36 | 89% |
 | linux | 23 | 82 | 69.0 | 11 | 33 | 89% |
 
@@ -33,19 +33,18 @@ pass/fail/skip counts.
 
 | Layer | windows | macos | linux |
 | --- | --- | --- | --- |
-| audio-device | 2 specs / 25 tests / 19.0 pts | - | - |
 | billing | 1 specs / 1 tests / 1.0 pts | 1 specs / 1 tests / 1.0 pts | 1 specs / 1 tests / 1.0 pts |
 | capture-ocr | 2 specs / 12 tests / 4.8 pts | 2 specs / 3 tests / 1.2 pts | 1 specs / 2 tests / 0.8 pts |
-| local-api | 8 specs / 61 tests / 50.6 pts | 7 specs / 37 tests / 32.0 pts | 6 specs / 36 tests / 31.6 pts |
-| notifications | 2 specs / 11 tests / 10.1 pts | 1 specs / 3 tests / 2.1 pts | 1 specs / 3 tests / 2.1 pts |
+| local-api | 8 specs / 60 tests / 49.6 pts | 7 specs / 37 tests / 32.0 pts | 6 specs / 36 tests / 31.6 pts |
+| notifications | 2 specs / 9 tests / 8.1 pts | 1 specs / 3 tests / 2.1 pts | 1 specs / 3 tests / 2.1 pts |
 | onboarding | 1 specs / 3 tests / 1.2 pts | 1 specs / 3 tests / 1.2 pts | 1 specs / 3 tests / 1.2 pts |
-| os-integration | 1 specs / 15 tests / 15.0 pts | 1 specs / 2 tests / 0.8 pts | - |
-| performance | 2 specs / 41 tests / 41.0 pts | 3 specs / 29 tests / 27.0 pts | 1 specs / 26 tests / 26.0 pts |
-| real-ui-e2e | 15 specs / 57 tests / 45.9 pts | 16 specs / 44 tests / 35.6 pts | 13 specs / 39 tests / 33.9 pts |
-| settings | 7 specs / 21 tests / 20.1 pts | 6 specs / 13 tests / 12.1 pts | 6 specs / 13 tests / 12.1 pts |
-| storage-privacy | 5 specs / 19 tests / 18.1 pts | 4 specs / 11 tests / 10.1 pts | 4 specs / 11 tests / 10.1 pts |
+| os-integration | 1 specs / 14 tests / 14.0 pts | 1 specs / 2 tests / 0.8 pts | - |
+| performance | 2 specs / 40 tests / 40.0 pts | 3 specs / 29 tests / 27.0 pts | 1 specs / 26 tests / 26.0 pts |
+| real-ui-e2e | 15 specs / 55 tests / 43.9 pts | 16 specs / 44 tests / 35.6 pts | 13 specs / 39 tests / 33.9 pts |
+| settings | 7 specs / 19 tests / 18.1 pts | 6 specs / 13 tests / 12.1 pts | 6 specs / 13 tests / 12.1 pts |
+| storage-privacy | 5 specs / 17 tests / 16.1 pts | 4 specs / 11 tests / 10.1 pts | 4 specs / 11 tests / 10.1 pts |
 | tauri-command | 8 specs / 17 tests / 10.3 pts | 9 specs / 18 tests / 10.6 pts | 8 specs / 17 tests / 10.3 pts |
-| window-lifecycle | 13 specs / 58 tests / 50.1 pts | 13 specs / 38 tests / 28.2 pts | 11 specs / 35 tests / 27.1 pts |
+| window-lifecycle | 13 specs / 55 tests / 47.1 pts | 13 specs / 38 tests / 28.2 pts | 11 specs / 35 tests / 27.1 pts |
 
 ## Critical Feature Matrix
 
@@ -57,7 +56,7 @@ pass/fail/skip counts.
 | Real capture, OCR, and indexing | capture-ocr | weak (conditional; windows-core-recording, timeline) | weak (conditional; timeline, hd-recording-pipeline) | weak (conditional; timeline) |
 | Local API auth enforcement | local-api | covered (strong; api-search-stress, windows-system-integration) | covered (strong; api-search-stress, api-key-cold-spawn) | covered (strong; api-search-stress, api-key-cold-spawn) |
 | Local API search stability | local-api | covered (strong; api-search-stress, windows-core-recording) | covered (strong; api-search-stress) | covered (strong; api-search-stress) |
-| Recording settings UX | settings | covered (strong; settings-sections, windows-user-journey) | covered (strong; settings-sections) | covered (strong; settings-sections) |
+| Recording settings UX | settings | covered (strong; settings-sections) | covered (strong; settings-sections) | covered (strong; settings-sections) |
 | Privacy API auth settings UX | settings | covered (strong; settings-sections, windows-user-journey) | covered (strong; settings-sections, privacy-api-auth) | covered (strong; settings-sections, privacy-api-auth) |
 | Notification history and viewer paths | notifications | covered (strong; windows-user-journey, notification-viewer-link) | covered (partial; notification-viewer-link) | covered (partial; notification-viewer-link) |
 | Window lifecycle, focus, and dedupe | window-lifecycle | covered (strong; windows-system-integration, window-lifecycle) | covered (strong; window-lifecycle, viewer-deeplink) | covered (strong; window-lifecycle, viewer-deeplink) |
@@ -109,8 +108,8 @@ pass/fail/skip counts.
 | viewer-deeplink.spec.ts | windows, macos, linux | window-lifecycle, tauri-command | viewer-deeplink, window-lifecycle | medium | partial | command | 3 | Viewer window creation and per-path dedupe. |
 | window-activation.spec.ts | macos | window-lifecycle, tauri-command, real-ui-e2e | window-lifecycle | medium | conditional | real-user-flow | 1 | macOS-only show_window_activated focus coverage. |
 | window-lifecycle.spec.ts | windows, macos, linux | window-lifecycle, tauri-command, real-ui-e2e | window-lifecycle, onboarding, tray-search | high | strong | mixed | 3 | Home, Search, and onboarding window routing. |
-| windows-core-recording.spec.ts | windows | capture-ocr, local-api, audio-device, real-ui-e2e | capture-ocr, local-api-auth, local-api-search, audio-device-health, timeline | high | conditional | mixed | 10 | Windows recording-enabled lane; hosted runners can skip frame-dependent OCR assertions. |
-| windows-system-integration.spec.ts | windows | os-integration, local-api, audio-device, window-lifecycle, performance | app-launch, local-api-auth, audio-device-health, window-lifecycle, os-process-health, webview-stability | high | strong | mixed | 15 | Windows display, WebView2, loopback, process, Defender, audio, focus, and crash-report checks. |
-| windows-user-journey.spec.ts | windows | real-ui-e2e, settings, notifications, storage-privacy, window-lifecycle | home-search, timeline, settings-recording, meeting-notes, shortcut-reminder, notifications, storage-retention, settings-privacy-api-auth | high | strong | real-user-flow | 8 | Windows-first real UX journey across search, timeline, settings, meetings, notifications, storage, and privacy. |
+| windows-core-recording.spec.ts | windows | capture-ocr, local-api, real-ui-e2e | capture-ocr, local-api-auth, local-api-search, timeline | high | conditional | mixed | 10 | Windows recording-enabled lane; hosted runners can skip frame-dependent OCR assertions. |
+| windows-system-integration.spec.ts | windows | os-integration, local-api, window-lifecycle, performance | app-launch, local-api-auth, window-lifecycle, os-process-health, webview-stability | high | strong | mixed | 14 | Windows display, WebView2, loopback, process, Defender, focus, and crash-report checks. |
+| windows-user-journey.spec.ts | windows | real-ui-e2e, settings, notifications, storage-privacy, window-lifecycle | home-search, timeline, shortcut-reminder, notifications, storage-retention, settings-privacy-api-auth | high | strong | real-user-flow | 6 | Windows-first real UX journey across search, timeline, settings, notifications, storage, and privacy. |
 | zz-app-entitlement-gate.spec.ts | windows, macos, linux | settings, billing, real-ui-e2e | app-entitlement-gate, billing-gate | high | strong | real-user-flow | 1 | Production billing gate blocks an unentitled session behind the paywall and restores access when the forced-gate flag is cleared. |
 | zz-logout-resurrect.spec.ts | windows, macos, linux | real-ui-e2e, settings | account-logout, auth-session | high | strong | synthetic | 1 | Logout must not be resurrected by an in-flight loadUser. Logs in via a synthetic deep-link (?api_key=) with a mocked /api/user fetch, makes the fetch slow, fires it, then clicks logout while it is pending and asserts the slow response cannot re-write the user (the 'logout needs two clicks' bug). Covers the auth-generation guard in use-settings.tsx. |

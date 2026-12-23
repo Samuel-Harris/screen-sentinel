@@ -793,7 +793,7 @@ describe("Windows core recording pipeline", function () {
     expect(accepted.body).toHaveProperty("data");
   });
 
-  it("keeps health, vision, audio, and search endpoints responsive under load", async function () {
+  it("keeps health, vision, and search endpoints responsive under load", async function () {
     if (!canRun || !cfg) this.skip();
 
     const healthBeforeLoad = await requireHealthyLocalApi(cfg);
@@ -801,7 +801,6 @@ describe("Windows core recording pipeline", function () {
 
     const endpoints = [
       "/health",
-      "/audio/device/status",
       "/vision/status",
       "/vision/list",
       "/search?limit=1&content_type=ocr",

@@ -32,7 +32,7 @@ interface NotificationHistoryEntry {
   id: string;
   title?: string;
   body?: string;
-  notification_type?: string;
+  type?: string;
   timestamp?: string;
   read?: boolean;
 }
@@ -41,7 +41,7 @@ async function postNotification(payload: {
   id?: string;
   title: string;
   body: string;
-  notification_type?: string;
+  type?: string;
 }): Promise<void> {
   // Drive the POST through `browser.executeAsync` so the fetch happens
   // from the app's webview context — that's how a real pipe-authored
@@ -119,7 +119,7 @@ describe("Notification → viewer link rewrite + render", function () {
       id: notificationId,
       title: "viewer link rewrite",
       body: `[Open sample](${rawPath})`,
-      notification_type: "system",
+      type: "system",
     });
 
     const entries = await readNotifications();
@@ -145,7 +145,7 @@ describe("Notification → viewer link rewrite + render", function () {
       id: externalId,
       title: "external url",
       body: "[Docs](https://screenpi.pe/docs)",
-      notification_type: "system",
+      type: "system",
     });
 
     const entries = await readNotifications();

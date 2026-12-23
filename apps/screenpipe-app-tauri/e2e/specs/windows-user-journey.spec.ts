@@ -6,7 +6,7 @@
  * Windows user journey E2E.
  *
  * Drives the product the way a Windows user does: Home UI -> Search window ->
- * typed query -> Timeline -> Home. This avoids asserting only backend plumbing
+ * typed query -> Memories -> Timeline. This avoids asserting only backend plumbing
  * when the risk is broken cross-window UX.
  */
 
@@ -83,29 +83,6 @@ async function clickFirstDisplayed(selector: string, timeoutMs = t(15_000)): Pro
   }
 
   throw new Error(`No displayed element found for ${selector}`);
-}
-
-async function clickFirstButtonWithText(text: string, timeoutMs = t(15_000)): Promise<void> {
-  const deadline = Date.now() + timeoutMs;
-  const expected = text.toLowerCase();
-
-  while (Date.now() < deadline) {
-    const buttons = await $$("button");
-    for (const button of buttons) {
-      if (!(await button.isDisplayed().catch(() => false))) continue;
-
-      const label = (await button.getText().catch(() => "")).trim().toLowerCase();
-      if (label !== expected) continue;
-
-      await button.scrollIntoView();
-      await button.waitForEnabled({ timeout: t(5_000) });
-      await button.click();
-      return;
-    }
-    await browser.pause(t(250));
-  }
-
-  throw new Error(`No displayed button found with text "${text}"`);
 }
 
 async function waitForSearchResultsSurface(): Promise<void> {
@@ -240,20 +217,6 @@ async function setDataStateSwitchChecked(selector: string, checked: boolean): Pr
   );
 }
 
-async function stopMeetingIfVisible(): Promise<void> {
-  const buttons = await $$("button");
-  for (const button of buttons) {
-    if (!(await button.isDisplayed().catch(() => false))) continue;
-
-    const label = (await button.getText().catch(() => "")).trim().toLowerCase();
-    if (label !== "stop") continue;
-
-    await button.scrollIntoView();
-    await button.click();
-    return;
-  }
-}
-
 async function shortcutRecorderForTitle(title: string) {
   const row = await $(`//h4[normalize-space(.)="${title}"]/ancestor::div[contains(@class, "justify-between")][1]`);
   await row.waitForDisplayed({ timeout: t(15_000) });
@@ -295,14 +258,6 @@ async function waitForSearchInputFocus(timeoutMs = t(15_000)): Promise<void> {
       timeoutMsg: "Search input did not receive focus after opening from the shortcut reminder",
     },
   );
-}
-
-async function expectChatComposerAcceptsTyping(message: string): Promise<void> {
-  const composer = await $("form textarea");
-  await composer.waitForDisplayed({ timeout: t(20_000) });
-  await composer.click();
-  await composer.setValue(message);
-  expect(await composer.getValue()).toContain(message);
 }
 
 async function waitForAnyMainWindowHandle(timeoutMs = t(20_000)): Promise<MainWindowLabel> {
@@ -352,12 +307,12 @@ describe("Windows user journey", function () {
     await closeWindow({ Search: { query: null } }).catch(() => {});
   });
 
-  it("searches from Home, closes Search, opens Timeline, and returns Home", async function () {
+  it("searches from Home, closes Search, and moves between Memories and Timeline", async function () {
     if (!isWindows) this.skip();
 
     await openHomeWindow();
-    const homeSection = await $('[data-testid="section-home"]');
-    await homeSection.waitForExist({ timeout: t(20_000) });
+    const homePage = await $('[data-testid="home-page"]');
+    await homePage.waitForExist({ timeout: t(20_000) });
 
     await clickFirstDisplayed('button[aria-label="search"]');
     await waitForWindowHandle("search", t(20_000));
@@ -376,6 +331,11 @@ describe("Windows user journey", function () {
     await browser.pause(t(750));
 
     await browser.switchToWindow("home");
+    const memoriesNav = await $('[data-testid="nav-memories"]');
+    await memoriesNav.waitForDisplayed({ timeout: t(15_000) });
+    await memoriesNav.click();
+    await waitForWindowUrl("/home", "memories", t(15_000));
+
     const timelineNav = await $('[data-testid="nav-timeline"]');
     await timelineNav.waitForDisplayed({ timeout: t(15_000) });
     await timelineNav.click();
@@ -383,103 +343,6 @@ describe("Windows user journey", function () {
 
     const timelineScreenshot = await saveScreenshot("windows-user-journey-timeline");
     expect(existsSync(timelineScreenshot)).toBe(true);
-
-    const homeNav = await $('[data-testid="nav-home"]');
-    await homeNav.waitForDisplayed({ timeout: t(15_000) });
-    await homeNav.click();
-
-    const restoredHomeSection = await $('[data-testid="section-home"]');
-    await restoredHomeSection.waitForExist({ timeout: t(20_000) });
-  });
-
-  it("opens Recording settings and reveals Windows audio troubleshooting controls", async function () {
-    if (!isWindows) this.skip();
-
-    await openHomeWindow();
-
-    const settingsNav = await $('[data-testid="nav-settings"]');
-    await settingsNav.waitForDisplayed({ timeout: t(15_000) });
-    await settingsNav.click();
-
-    const recordingNav = await $('[data-testid="settings-nav-recording"]');
-    await recordingNav.waitForDisplayed({ timeout: t(15_000) });
-    await recordingNav.click();
-
-    await waitForBodyText(
-      (bodyText) =>
-        bodyText.includes("screen and audio recording preferences") &&
-        bodyText.includes("audio recording") &&
-        bodyText.includes("screen recording"),
-      "Recording settings did not show the core audio/screen controls",
-    );
-
-    const audioWasEnabled = await switchIsChecked("#disableAudio");
-    try {
-      await setSwitchChecked("#disableAudio", true);
-      // Audio recording is enabled by default (disableAudio: false), so the
-      // troubleshooting controls below render without a pending change. Do NOT
-      // assert "apply & restart" here — that button only appears when there are
-      // unsaved changes, which is not the case when audio is already enabled.
-      await waitForBodyText(
-        (bodyText) =>
-          bodyText.includes("auto-select audio devices") &&
-          bodyText.includes("microphone echo cancellation") &&
-          bodyText.includes("windows wasapi aec"),
-        "Windows audio troubleshooting controls did not appear after enabling audio recording",
-      );
-
-      const recordingScreenshot = await saveScreenshot("windows-user-journey-recording-settings");
-      expect(existsSync(recordingScreenshot)).toBe(true);
-    } finally {
-      if (!audioWasEnabled) {
-        await setSwitchChecked("#disableAudio", false).catch(() => {});
-      }
-    }
-  });
-
-  it("starts and stops a manual meeting note from the visible Meetings UI", async function () {
-    if (!isWindows) this.skip();
-
-    await openHomeWindow();
-
-    const meetingsNav = await $('[data-testid="nav-meetings"]');
-    await meetingsNav.waitForDisplayed({ timeout: t(15_000) });
-    await meetingsNav.click();
-
-    await waitForBodyText(
-      (bodyText) =>
-        bodyText.includes("new meeting") ||
-        bodyText.includes("no meetings yet") ||
-        bodyText.includes("no past meetings yet"),
-      "Meetings section did not show a startable meeting state",
-    );
-
-    try {
-      await clickFirstButtonWithText("new meeting", t(20_000));
-
-      await waitForBodyText(
-        (bodyText) =>
-          bodyText.includes("recording") &&
-          bodyText.includes("ongoing") &&
-          bodyText.includes("always get consent"),
-        "Manual meeting did not enter the visible live recording note state",
-      );
-
-      const liveMeetingScreenshot = await saveScreenshot("windows-user-journey-meeting-live");
-      expect(existsSync(liveMeetingScreenshot)).toBe(true);
-
-      await clickFirstButtonWithText("stop", t(15_000));
-
-      await waitForBodyText(
-        (bodyText) => bodyText.includes("meeting saved"),
-        "Manual meeting did not transition to the saved state after stop",
-      );
-
-      const savedMeetingScreenshot = await saveScreenshot("windows-user-journey-meeting-saved");
-      expect(existsSync(savedMeetingScreenshot)).toBe(true);
-    } finally {
-      await stopMeetingIfVisible().catch(() => {});
-    }
   });
 
   it("opens Shortcuts settings and cancels editing the open-search hotkey", async function () {
@@ -578,13 +441,11 @@ describe("Windows user journey", function () {
           const state = (await browser.execute(() => ({
             path: window.location.pathname,
             hasTimelineButton: !!document.querySelector('button[title="Open timeline"]'),
-            hasChatButton: !!document.querySelector('button[title="Open chat"]'),
             hasSearchButton: !!document.querySelector('button[title="Open search"]'),
             hasHideButton: !!document.querySelector('button[title="Hide shortcut reminder"]'),
           }))) as {
             path: string;
             hasTimelineButton: boolean;
-            hasChatButton: boolean;
             hasSearchButton: boolean;
             hasHideButton: boolean;
           };
@@ -592,7 +453,6 @@ describe("Windows user journey", function () {
           return (
             state.path === "/shortcut-reminder" &&
             state.hasTimelineButton &&
-            state.hasChatButton &&
             state.hasSearchButton &&
             state.hasHideButton
           );
@@ -621,24 +481,6 @@ describe("Windows user journey", function () {
       if ((await browser.getWindowHandles()).includes("home")) {
         await browser.switchToWindow("home").catch(() => {});
         await closeWindow({ Search: { query: null } }).catch(() => {});
-      }
-
-      await browser.switchToWindow("shortcut-reminder");
-      const openChatButton = await $('button[title="Open chat"]');
-      await openChatButton.waitForDisplayed({ timeout: t(10_000) });
-      await openChatButton.click();
-
-      await waitForWindowHandle("chat", t(20_000));
-      await browser.switchToWindow("chat");
-      await waitForWindowUrl("/chat", undefined, t(20_000));
-      await expectChatComposerAcceptsTyping(`shortcut reminder chat ${Date.now()}`);
-
-      const chatFromReminderScreenshot = await saveScreenshot("windows-user-journey-shortcut-reminder-chat");
-      expect(existsSync(chatFromReminderScreenshot)).toBe(true);
-
-      if ((await browser.getWindowHandles()).includes("home")) {
-        await browser.switchToWindow("home").catch(() => {});
-        await closeWindow("Chat").catch(() => {});
       }
 
       await browser.switchToWindow("shortcut-reminder");
@@ -765,8 +607,7 @@ describe("Windows user journey", function () {
       await waitForBodyText(
         (bodyText) =>
           bodyText.includes("control which notifications screenpipe sends you") &&
-          bodyText.includes("display changes") &&
-          bodyText.includes("meeting live notes"),
+          bodyText.includes("display changes"),
         "Notification settings did not open from the bell footer",
       );
 
@@ -782,8 +623,8 @@ describe("Windows user journey", function () {
       await backToApp.waitForDisplayed({ timeout: t(10_000) });
       await backToApp.click();
 
-      const homeSection = await $('[data-testid="section-home"]');
-      await homeSection.waitForExist({ timeout: t(20_000) });
+      const homePage = await $('[data-testid="home-page"]');
+      await homePage.waitForExist({ timeout: t(20_000) });
 
       const reopenedBell = await $(bellSelector);
       await reopenedBell.waitForDisplayed({ timeout: t(20_000) });
@@ -834,9 +675,9 @@ describe("Windows user journey", function () {
 
     await waitForBodyText(
       (bodyText) =>
-        bodyText.includes("local disk, cloud archive, and sync") &&
+        bodyText.includes("local disk usage and cache") &&
         bodyText.includes("storage policy") &&
-        bodyText.includes("drop video + audio"),
+        bodyText.includes("drop video"),
       "Storage settings did not show the local retention controls",
     );
 
@@ -851,8 +692,8 @@ describe("Windows user journey", function () {
     await waitForBodyText(
       (bodyText) =>
         bodyText.includes("enable media eviction?") &&
-        bodyText.includes("screenpipe will delete video and audio files") &&
-        bodyText.includes("transcripts, ocr text") &&
+        bodyText.includes("screenpipe will delete video") &&
+        bodyText.includes("ocr text") &&
         bodyText.includes("enable eviction"),
       "Retention confirmation dialog did not explain the media eviction safety tradeoff",
     );
