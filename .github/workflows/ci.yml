@@ -8,27 +8,37 @@ on:
   push:
     paths:
       - '**.rs'
+      - '**.swift'
+      - '**.m'
+      - '**.ts'
+      - '**.tsx'
+      - '**.jsx'
+      - '**.css'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
       - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
-      - '**/Info.plist'
-      - '**/*.entitlements'
-      - '**/entitlements*.plist'
+      - '**.plist'
+      - '**.entitlements'
   pull_request:
     paths:
       - '**.rs'
+      - '**.swift'
+      - '**.m'
+      - '**.ts'
+      - '**.tsx'
+      - '**.jsx'
+      - '**.css'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
       - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
-      - '**/Info.plist'
-      - '**/*.entitlements'
-      - '**/entitlements*.plist'
+      - '**.plist'
+      - '**.entitlements'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || github.ref }}
@@ -42,11 +52,11 @@ env:
 
 jobs:
   strip-unused:
-    # feature-map/01-strip-unused.md "Done when": no audio, meeting, sync,
-    # team, connect, Apple Intelligence, PostHog or Sentry crate in the
-    # engine or app tree, no removed modules or routes, no microphone
-    # usage description, no audio-input entitlement and no audio-capture
-    # API in source.
+    # No removed audio, sync, telemetry, OCR or redaction crate in either
+    # lockfile's tree, no microphone usage description, no audio-input
+    # entitlement, no audio-capture API in Rust, Swift or Objective-C, and no
+    # telemetry start-up, remote font, favicon or `screenpipe@latest` in the
+    # app's front end.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
