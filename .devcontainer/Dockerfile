@@ -11,14 +11,12 @@ RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
 RUN sudo apt-get update && sudo apt-get install -y \
     g++ \
     ffmpeg \
-    tesseract-ocr \
     clang \
     cmake \
     libavformat-dev \
     libavfilter-dev \
     libavdevice-dev \
     libssl-dev \
-    libtesseract-dev \
     libxdo-dev \
     libsdl2-dev \
     libclang-dev \

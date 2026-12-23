@@ -249,7 +249,7 @@ pub fn perform_ocr_apple(
 
                         // Stay on level "0" (Apple Native, flat) so frames hit the
                         // bulk fast-path in insert_ocr_elements; level 5 would route
-                        // every word through the per-row Tesseract hierarchical path.
+                        // every word through its per-row hierarchical path.
                         ocr_results_vec.push(serde_json::json!({
                             "level": "0",
                             "page_num": "0",

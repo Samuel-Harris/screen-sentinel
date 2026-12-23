@@ -14,7 +14,6 @@ use crate::metrics::PipelineMetrics;
 use crate::microsoft::perform_ocr_windows;
 use crate::monitor::get_monitor_by_id;
 use crate::ocr_cache::{WindowCacheKey, WindowOcrCache};
-use crate::tesseract::perform_ocr_tesseract;
 use crate::utils::{capture_monitor_image, capture_windows, OcrEngine};
 use anyhow::Result;
 use base64::{engine::general_purpose, Engine as _};
@@ -543,13 +542,12 @@ async fn process_window_ocr(
     })
 }
 
-async fn perform_ocr_with_engine(
+pub async fn perform_ocr_with_engine(
     ocr_engine: &OcrEngine,
     image: &DynamicImage,
     languages: Vec<Language>,
 ) -> Result<(String, String, Option<f64>), ContinuousCaptureError> {
     match ocr_engine {
-        OcrEngine::Tesseract => Ok(perform_ocr_tesseract(image, languages)),
         #[cfg(target_os = "windows")]
         OcrEngine::WindowsNative => perform_ocr_windows(image, &languages)
             .await
@@ -683,6 +681,7 @@ pub struct WindowOcr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::custom_ocr::CustomOcrConfig;
     use std::time::Duration;
 
     fn number(block: &HashMap<String, String>, key: &str) -> f64 {
@@ -746,7 +745,8 @@ mod tests {
             captured_at,
         };
 
-        let result = process_ocr_task(&raw, &OcrEngine::Tesseract, &[], ocr_cache)
+        let engine = OcrEngine::Custom(CustomOcrConfig::default());
+        let result = process_ocr_task(&raw, &engine, &[], ocr_cache)
             .await
             .expect("cached OCR path should not require a live OCR engine");
 

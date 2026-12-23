@@ -722,17 +722,6 @@ async fn main() {
             #[cfg(target_os = "windows")]
             windows_webview_env::log_diagnostics();
 
-            // Windows-specific setup
-            if cfg!(windows) {
-                let exe_dir = env::current_exe()
-                    .expect("Failed to get current executable path")
-                    .parent()
-                    .expect("Failed to get parent directory of executable")
-                    .to_path_buf();
-                let tessdata_path = exe_dir.join("tessdata");
-                env::set_var("TESSDATA_PREFIX", tessdata_path);
-            }
-
             // Autostart setup
             let autostart_manager = app.autolaunch();
 

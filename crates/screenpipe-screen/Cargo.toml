@@ -24,9 +24,6 @@ tokio = { workspace = true }
 # Image processing
 image = { workspace = true }
 
-# OCR
-rusty-tesseract = { git = "https://github.com/screenpipe/rusty-tesseract.git", rev = "08346c1de08d122c7121425abc79081c30dbf778" }
-
 anyhow = "1.0.86"
 
 image-compare = "0.4.1"

@@ -26,7 +26,6 @@ use crate::{
     },
 };
 use axum::extract::Path;
-use screenpipe_screen::OcrEngine;
 
 #[derive(OaSchema, Serialize, Deserialize, Debug, Clone)]
 #[serde(tag = "type", content = "content")]
@@ -302,7 +301,7 @@ pub(crate) async fn add_frame_to_db(
                 frame_id,
                 &ocr.text,
                 ocr.text_json.as_deref().unwrap_or(""),
-                Arc::new(OcrEngine::default().into()), // Ideally could pass any str as ocr_engine since can be run outside of screenpipe
+                Arc::new(screenpipe_db::OcrEngine::default()), // Ideally could pass any str as ocr_engine since can be run outside of screenpipe
             )
             .await?;
         }

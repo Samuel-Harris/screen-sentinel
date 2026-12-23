@@ -14,19 +14,31 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Duration, Instant};
 use tracing::{debug, warn};
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub enum OcrEngine {
-    #[default]
-    Tesseract,
     WindowsNative,
     AppleNative,
     Custom(CustomOcrConfig),
 }
 
+/// This platform has no OCR engine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct NoOcrEngine;
+
+impl std::fmt::Display for NoOcrEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "no OCR engine is available on this platform: only macOS and Windows have one"
+        )
+    }
+}
+
+impl std::error::Error for NoOcrEngine {}
+
 impl From<OcrEngine> for screenpipe_db::OcrEngine {
     fn from(val: OcrEngine) -> Self {
         match val {
-            OcrEngine::Tesseract => screenpipe_db::OcrEngine::Tesseract,
             OcrEngine::WindowsNative => screenpipe_db::OcrEngine::WindowsNative,
             OcrEngine::AppleNative => screenpipe_db::OcrEngine::AppleNative,
             OcrEngine::Custom(config) => {
@@ -36,43 +48,28 @@ impl From<OcrEngine> for screenpipe_db::OcrEngine {
     }
 }
 
-impl From<screenpipe_db::OcrEngine> for OcrEngine {
-    fn from(engine: screenpipe_db::OcrEngine) -> Self {
-        match engine {
-            screenpipe_db::OcrEngine::Tesseract => OcrEngine::Tesseract,
-            screenpipe_db::OcrEngine::WindowsNative => OcrEngine::WindowsNative,
-            screenpipe_db::OcrEngine::AppleNative => OcrEngine::AppleNative,
-            screenpipe_db::OcrEngine::Custom(config) => OcrEngine::Custom(config.into()),
-        }
-    }
-}
-
 impl OcrEngine {
-    pub fn platform_default() -> Self {
-        #[cfg(target_os = "macos")]
-        {
-            Self::AppleNative
-        }
-        #[cfg(target_os = "windows")]
-        {
-            Self::WindowsNative
-        }
-        #[cfg(target_os = "linux")]
-        {
-            Self::Tesseract
+    pub fn platform_default() -> Result<Self, NoOcrEngine> {
+        Self::for_os(std::env::consts::OS)
+    }
+
+    fn for_os(os: &str) -> Result<Self, NoOcrEngine> {
+        match os {
+            "macos" => Ok(Self::AppleNative),
+            "windows" => Ok(Self::WindowsNative),
+            _ => Err(NoOcrEngine),
         }
     }
 }
 
 impl std::str::FromStr for OcrEngine {
-    type Err = String;
-    fn from_str(s: &str) -> Result<Self, Self::Err> {
-        match s {
-            "tesseract" => Ok(Self::Tesseract),
-            "windows-native" => Ok(Self::WindowsNative),
-            "apple-native" => Ok(Self::AppleNative),
-            _ => Ok(Self::platform_default()),
-        }
+    type Err = NoOcrEngine;
+
+    /// Resolves the saved `ocrEngine` setting. Each platform has at most one
+    /// engine, and a saved file can name one that this platform or version
+    /// does not have, such as "tesseract", so the name does not decide.
+    fn from_str(_name: &str) -> Result<Self, Self::Err> {
+        Self::platform_default()
     }
 }
 
@@ -82,38 +79,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn ocr_engine_from_str_tesseract() {
-        assert!(matches!(
-            "tesseract".parse::<OcrEngine>().unwrap(),
-            OcrEngine::Tesseract
-        ));
+    fn every_saved_engine_name_resolves_to_the_platform_engine() {
+        for name in ["tesseract", "apple-native", "windows-native", "default", ""] {
+            let engine = name.parse::<OcrEngine>();
+            let is_platform_engine = match std::env::consts::OS {
+                "macos" => matches!(engine, Ok(OcrEngine::AppleNative)),
+                "windows" => matches!(engine, Ok(OcrEngine::WindowsNative)),
+                _ => engine.is_err(),
+            };
+            assert!(is_platform_engine, "{name:?} resolved to {engine:?}");
+        }
     }
 
     #[test]
-    fn ocr_engine_from_str_windows_native() {
-        assert!(matches!(
-            "windows-native".parse::<OcrEngine>().unwrap(),
-            OcrEngine::WindowsNative
-        ));
-    }
-
-    #[test]
-    fn ocr_engine_from_str_apple_native() {
-        assert!(matches!(
-            "apple-native".parse::<OcrEngine>().unwrap(),
-            OcrEngine::AppleNative
-        ));
-    }
-
-    #[test]
-    fn ocr_engine_from_str_unknown_returns_platform_default() {
-        let engine = "something-else".parse::<OcrEngine>().unwrap();
-        // platform_default varies by OS, just ensure it doesn't error
-        let default = OcrEngine::platform_default();
-        assert_eq!(
-            std::mem::discriminant(&engine),
-            std::mem::discriminant(&default)
-        );
+    fn linux_has_no_ocr_engine_and_says_so() {
+        let error = OcrEngine::for_os("linux").unwrap_err();
+        assert!(error.to_string().contains("no OCR engine is available"));
     }
 }
 

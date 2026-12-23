@@ -38,28 +38,6 @@ jobs:
           name: apple-ocr-benchmark-data
           path: ocr_output.txt
 
-  tesseract_ocr_benchmark:
-    name: Run Tesseract OCR benchmark
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
-
-      - name: Install dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libleptonica-dev libtesseract-dev tesseract-ocr-eng
-
-      - name: Run Tesseract OCR benchmarks
-        run: |
-          cargo bench --bench ocr_benchmark -- --output-format bencher | tee -a ocr_output.txt
-
-      - name: Upload OCR benchmark artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: tesseract-ocr-benchmark-data
-          path: ocr_output.txt
-
   windows_ocr_benchmark:
     name: Run Windows OCR benchmark
     runs-on: [self-hosted, windows-desktop-test]
@@ -90,7 +68,7 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg tesseract-ocr libtesseract-dev libavformat-dev libavfilter-dev libavdevice-dev ffmpeg libasound2-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev
+          sudo apt-get install -y ffmpeg libavformat-dev libavfilter-dev libavdevice-dev ffmpeg libasound2-dev libgtk-3-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev libwebkit2gtk-4.1-dev
 
       - name: Run STT benchmarks
         run: |
@@ -106,7 +84,6 @@ jobs:
     needs:
       [
         apple_ocr_benchmark,
-        tesseract_ocr_benchmark,
         windows_ocr_benchmark,
         stt_benchmark,
       ]

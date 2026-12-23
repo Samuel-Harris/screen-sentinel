@@ -214,6 +214,14 @@ impl RecordingConfig {
         }
     }
 
+    /// Refuses to record the screen where the text on it could not be read.
+    pub fn require_ocr_engine(&self) -> Result<(), screenpipe_screen::NoOcrEngine> {
+        if !self.disable_vision {
+            screenpipe_screen::OcrEngine::platform_default()?;
+        }
+        Ok(())
+    }
+
     /// Build a `UiRecorderConfig` from this recording config.
     pub fn to_ui_recorder_config(&self) -> crate::ui_recorder::UiRecorderConfig {
         let defaults = crate::ui_recorder::UiRecorderConfig::default();
@@ -296,6 +304,21 @@ mod tests {
 
     fn build(s: &screenpipe_config::RecordingSettings) -> RecordingConfig {
         RecordingConfig::from_settings(s, std::path::PathBuf::from("/tmp/sp_test"))
+    }
+
+    #[test]
+    fn recording_the_screen_requires_an_ocr_engine() {
+        let recording = build(&screenpipe_config::RecordingSettings::default());
+        assert_eq!(
+            recording.require_ocr_engine().is_ok(),
+            cfg!(any(target_os = "macos", target_os = "windows"))
+        );
+
+        let screen_off = build(&screenpipe_config::RecordingSettings {
+            disable_vision: true,
+            ..Default::default()
+        });
+        assert_eq!(screen_off.require_ocr_engine(), Ok(()));
     }
 
     #[test]

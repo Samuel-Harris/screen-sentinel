@@ -940,7 +940,7 @@ Rules:
             #[cfg(target_os = "windows")]
             ocr_engine: "windows-native".to_string(),
             #[cfg(target_os = "linux")]
-            ocr_engine: "tesseract".to_string(),
+            ocr_engine: "default".to_string(),
             data_dir: "default".to_string(),
             embedded_llm: EmbeddedLLM::default(),
             auto_start_enabled: true,

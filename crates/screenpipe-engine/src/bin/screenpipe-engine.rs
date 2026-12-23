@@ -142,7 +142,6 @@ fn setup_logging(local_data_dir: &PathBuf, debug: bool) -> anyhow::Result<Worker
             .add_directive("runtime=debug".parse().unwrap())
             .add_directive("info".parse().unwrap())
             .add_directive("tokenizers=error".parse().unwrap())
-            .add_directive("rusty_tesseract=error".parse().unwrap())
             // ORT (ONNX Runtime) is extremely chatty at INFO — emits hundreds
             // of "Reserving memory in BFCArena", "GraphTransformer modified",
             // "Saving initialized tensors" lines per session init. Suppress
@@ -334,6 +333,8 @@ async fn main() -> anyhow::Result<()> {
         .clone()
         .into_recording_config(local_data_dir.clone(), &record_arg_sources)
         .await?;
+
+    config.require_ocr_engine()?;
 
     // Store the guard in a variable that lives for the entire main function
     let _log_guard = Some(setup_logging(&local_data_dir, record_args.debug)?);

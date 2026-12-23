@@ -320,7 +320,7 @@ jobs:
         export DEBIAN_FRONTEND=noninteractive
         sudo apt-get update -qq
         sudo apt-get install -y --no-install-recommends \
-          tesseract-ocr libtesseract-dev ffmpeg pkg-config build-essential libglib2.0-dev \
+          ffmpeg pkg-config build-essential libglib2.0-dev \
           libgtk-3-dev libwebkit2gtk-4.1-dev clang cmake \
           libavutil-dev libavformat-dev libavfilter-dev libavdevice-dev \
           libasound2-dev libxdo-dev \
@@ -486,9 +486,7 @@ jobs:
     - name: Cache Linux build artifacts
       uses: actions/cache@v4
       with:
-        path: |
-          apps/screenpipe-app-tauri/src-tauri/ffmpeg
-          apps/screenpipe-app-tauri/src-tauri/tesseract
+        path: apps/screenpipe-app-tauri/src-tauri/ffmpeg
         key: Linux-e2e-artifacts-v2-${{ hashFiles('apps/screenpipe-app-tauri/scripts/pre_build.js') }}
         restore-keys: |
           Linux-e2e-artifacts-v2-

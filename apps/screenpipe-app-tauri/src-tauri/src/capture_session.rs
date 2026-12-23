@@ -43,6 +43,12 @@ impl CaptureSession {
     pub async fn start(server: &ServerCore, config: &RecordingConfig) -> Result<Self, String> {
         info!("Starting capture session");
 
+        if let Err(e) = config.require_ocr_engine() {
+            // Without this the tray would show "Starting…" forever.
+            crate::health::set_recording_status(crate::health::RecordingStatus::Error);
+            return Err(e.to_string());
+        }
+
         let (shutdown_tx, _) = broadcast::channel::<()>(1);
 
         // --- Capture trigger sender (set by VisionManager, consumed by UI recorder) ---

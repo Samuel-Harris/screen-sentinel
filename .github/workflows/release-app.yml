@@ -341,7 +341,7 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-brew-
 
-      # Cache binary dependencies (ffmpeg, tesseract, ollama, vcredist, WixTools)
+      # Cache binary dependencies (ffmpeg, ollama, vcredist, WixTools)
       # These rarely change - keyed on workflow file hash, not lockfiles
       - name: Cache Binary Dependencies
         uses: actions/cache@v4
@@ -349,7 +349,6 @@ jobs:
           path: |
             apps/screenpipe-app-tauri/src-tauri/ffmpeg
             apps/screenpipe-app-tauri/src-tauri/ffmpeg-*
-            apps/screenpipe-app-tauri/src-tauri/tesseract-*
             apps/screenpipe-app-tauri/src-tauri/WixTools
             apps/screenpipe-app-tauri/src-tauri/vcredist
             apps/screenpipe-app-tauri/src-tauri/ollama-*
@@ -391,14 +390,12 @@ jobs:
           sudo apt-get install -y \
             g++ \
             ffmpeg \
-            tesseract-ocr \
             cmake \
             clang \
             libavformat-dev \
             libavfilter-dev \
             libavdevice-dev \
             libssl-dev \
-            libtesseract-dev \
             libxdo-dev \
             libsdl2-dev \
             libclang-dev \

@@ -20,4 +20,4 @@ pub mod pii_removal;
 #[cfg(feature = "security")]
 pub use pii_removal::*;
 
-pub use language::{Language, TESSERACT_LANGUAGES};
+pub use language::Language;

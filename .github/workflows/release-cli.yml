@@ -491,7 +491,6 @@ jobs:
             libxcb-render0-dev \
             libxcb-shape0-dev \
             libxcb-xfixes0-dev \
-            libtesseract-dev \
             libssl-dev \
             cmake \
             build-essential \
