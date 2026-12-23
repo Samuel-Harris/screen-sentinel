@@ -38,7 +38,7 @@ before you begin:
 
 4. **build the project**:
    ```bash
-   cargo build --release --features apple-intelligence
+   cargo build --release
    ```
 
 5. **run screenpipe**:
@@ -50,7 +50,7 @@ before you begin:
    ```bash
    cd apps/screenpipe-app-tauri
    bun install
-   bun tauri build --features apple-intelligence
+   bun tauri build
    ```
 
 ### windows

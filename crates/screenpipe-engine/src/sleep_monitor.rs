@@ -499,9 +499,9 @@ fn on_did_wake(handle: &tokio::runtime::Handle) {
     #[cfg(target_os = "macos")]
     screenpipe_screen::stream_invalidation::request();
 
-    // Spawn a task on the captured tokio runtime handle to check recording
-    // health after a short delay. We can't use bare tokio::spawn() here
-    // because this callback runs on an NSRunLoop thread, not a tokio thread.
+    // Re-check the lock state and resume DB writes once the system has settled.
+    // We can't use bare tokio::spawn() here because this callback runs on an
+    // NSRunLoop thread, not a tokio thread.
     handle.spawn(async {
         // Wait 5 seconds for system to stabilize, then re-check lock state again.
         // The first check in on_did_wake may be too early (display not fully awake).
