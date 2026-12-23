@@ -68,7 +68,6 @@ pub async fn handle_search_command(args: &SearchArgs) -> anyhow::Result<()> {
             args.browser_url.as_deref(),
             focused,
             args.device_name.as_deref(),
-            args.machine_id.as_deref(),
             on_screen,
         )
         .await

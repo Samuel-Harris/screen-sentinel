@@ -59,7 +59,7 @@ impl StdError for DatabaseError {}
 
 /// Search result variants for different content types.
 ///
-/// Note: `UI` is for accessibility text traversal (accessibility table).
+/// Note: `UI` is for accessibility text traversal (stored in `frames`).
 /// `Input` is for user actions like clicks/keystrokes (ui_events table).
 #[derive(OaSchema, Debug, Serialize, Deserialize)]
 pub enum SearchResult {
@@ -190,7 +190,6 @@ pub struct FrameData {
     pub timestamp: DateTime<Utc>,
     pub offset_index: i64,
     pub fps: f64,
-    pub machine_id: Option<String>,
     pub ocr_entries: Vec<OCREntry>,
 }
 

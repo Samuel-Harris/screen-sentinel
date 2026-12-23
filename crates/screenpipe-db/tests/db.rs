@@ -166,7 +166,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -207,7 +206,6 @@ mod tests {
                 ContentType::OCR,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -303,7 +301,6 @@ mod tests {
             content_type,
             100,
             0,
-            None,
             None,
             None,
             None,
@@ -416,7 +413,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
                 &["project:atlas".to_string()],
             )
             .await
@@ -516,7 +512,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -528,7 +523,6 @@ mod tests {
                 ContentType::All,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -658,7 +652,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -675,7 +668,6 @@ mod tests {
                 0,
                 Some(start_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -709,7 +701,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -725,7 +716,6 @@ mod tests {
                 0,
                 Some(start_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -812,7 +802,6 @@ mod tests {
                 0,
                 Some(mid_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -922,7 +911,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -951,7 +939,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -976,7 +963,6 @@ mod tests {
                 None,
                 None,
                 Some("test_video"),
-                None,
                 None,
                 None,
                 None,
@@ -1196,7 +1182,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1293,7 +1278,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1308,7 +1292,6 @@ mod tests {
                 0,
                 Some(mid),
                 Some(after),
-                None,
                 None,
                 None,
                 None,
@@ -1364,7 +1347,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1393,7 +1375,6 @@ mod tests {
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1438,7 +1419,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1461,7 +1441,6 @@ mod tests {
                 ContentType::All,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1511,7 +1490,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1544,7 +1522,6 @@ mod tests {
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,

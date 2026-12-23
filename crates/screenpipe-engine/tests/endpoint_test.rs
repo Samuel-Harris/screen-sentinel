@@ -399,7 +399,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
                 None, // on_screen — issue #2436
             )
             .await
@@ -415,7 +414,6 @@ mod tests {
                 0,
                 None,
                 Some(now - Duration::minutes(10)),
-                None,
                 None,
                 None,
                 None,
@@ -536,7 +534,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
                 None, // on_screen — issue #2436
             )
             .await
@@ -560,7 +557,6 @@ mod tests {
                 0,
                 Some(old_timestamp - Duration::seconds(1)),
                 Some(old_timestamp + Duration::seconds(1)),
-                None,
                 None,
                 None,
                 None,
@@ -616,7 +612,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
                 None, // on_screen — issue #2436
             )
             .await
@@ -633,7 +628,6 @@ mod tests {
                 0,
                 Some(four_hours_ago - Duration::minutes(5)),
                 Some(four_hours_ago + Duration::minutes(5)),
-                None,
                 None,
                 None,
                 None,

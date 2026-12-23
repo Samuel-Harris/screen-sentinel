@@ -80,9 +80,6 @@ pub(crate) struct SearchQuery {
     /// Filter results by device name (e.g., "MacBook Pro")
     #[serde(default)]
     device_name: Option<String>,
-    /// Filter results by machine identifier (UUID)
-    #[serde(default)]
-    machine_id: Option<String>,
     /// Restrict results to items carrying ALL of these tags. Comma-separated,
     /// e.g. `tags=person:ada,project:atlas`. Tags span one string namespace
     /// across two stores: screen (junction tags written via
@@ -280,7 +277,6 @@ pub(crate) fn compute_search_cache_key(query: &SearchQuery) -> u64 {
     query.browser_url.hash(&mut hasher);
     query.max_content_length.hash(&mut hasher);
     query.device_name.hash(&mut hasher);
-    query.machine_id.hash(&mut hasher);
     // Tags change the result set materially — must be in the cache key so a
     // cached untagged response can't be served for a tag-filtered query.
     query.tags.hash(&mut hasher);
@@ -342,7 +338,6 @@ pub(crate) async fn search(
                 query.browser_url.as_deref(),
                 query.focused,
                 query.device_name.as_deref(),
-                query.machine_id.as_deref(),
                 query.on_screen,
                 tags,
             ),
@@ -679,7 +674,6 @@ mod tests {
             browser_url: None,
             max_content_length: None,
             device_name: None,
-            machine_id: None,
             tags: None,
         };
 
@@ -703,7 +697,6 @@ mod tests {
             browser_url: None,
             max_content_length: None,
             device_name: None,
-            machine_id: None,
             tags: None,
         };
 
@@ -735,7 +728,6 @@ mod tests {
             browser_url: None,
             max_content_length: None,
             device_name: None,
-            machine_id: None,
             tags: None,
         };
 
@@ -759,7 +751,6 @@ mod tests {
             browser_url: None,
             max_content_length: None,
             device_name: None,
-            machine_id: None,
             tags: None,
         };
 
@@ -798,7 +789,6 @@ mod tests {
             browser_url: None,
             max_content_length: None,
             device_name: None,
-            machine_id: None,
             tags: None,
         };
         let none = compute_search_cache_key(&mk(None));

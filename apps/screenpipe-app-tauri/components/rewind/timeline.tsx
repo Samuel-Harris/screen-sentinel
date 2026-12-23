@@ -48,7 +48,6 @@ export interface DeviceFrameResponse {
 	fps: number;
 	metadata: DeviceMetadata;
 	audio: AudioData[];
-	machine_id?: string;
 }
 
 export interface DeviceMetadata {

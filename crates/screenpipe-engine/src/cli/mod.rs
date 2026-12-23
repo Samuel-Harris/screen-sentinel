@@ -1034,10 +1034,6 @@ pub struct SearchArgs {
     #[arg(long)]
     pub device_name: Option<String>,
 
-    /// Filter results by machine identifier (sync UUID).
-    #[arg(long)]
-    pub machine_id: Option<String>,
-
     /// Drop rows whose text is shorter than this many chars.
     #[arg(long)]
     pub min_length: Option<usize>,

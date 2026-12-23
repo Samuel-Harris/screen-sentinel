@@ -208,7 +208,6 @@ async fn bench_tag_filter_scaling() {
                     None,
                     None,
                     None,
-                    None,
                     &tags,
                 )
                 .await
@@ -223,7 +222,6 @@ async fn bench_tag_filter_scaling() {
                         ct.clone(),
                         20,
                         0,
-                        None,
                         None,
                         None,
                         None,

@@ -35,7 +35,6 @@ pub struct HotFrame {
     pub capture_trigger: Arc<str>,
     pub offset_index: i64,
     pub fps: f64,
-    pub machine_id: Option<Arc<str>>,
 }
 
 /// In-memory cache for today's frames.
@@ -200,7 +199,6 @@ impl HotFrameCache {
                             capture_trigger: Arc::from(""),
                             offset_index: frame_data.offset_index,
                             fps: frame_data.fps,
-                            machine_id: frame_data.machine_id.as_deref().map(Arc::from),
                         };
                         frames.insert((hot.timestamp, hot.frame_id), hot);
                         frame_count += 1;
@@ -288,7 +286,6 @@ fn hot_frame_to_timeseries(hot: &HotFrame) -> TimeSeriesFrame {
             ocr_text: hot.ocr_text_preview.to_string(),
             browser_url: hot.browser_url.as_deref().map(String::from),
         },
-        machine_id: hot.machine_id.as_deref().map(String::from),
     };
 
     TimeSeriesFrame {
@@ -321,7 +318,6 @@ mod tests {
             capture_trigger: "click".into(),
             offset_index: 0,
             fps: 0.033,
-            machine_id: None,
         };
 
         cache.push_frame(frame).await;
@@ -352,7 +348,6 @@ mod tests {
             capture_trigger: "click".into(),
             offset_index: 0,
             fps: 0.033,
-            machine_id: None,
         };
 
         cache.push_frame(frame).await;

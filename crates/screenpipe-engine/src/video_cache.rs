@@ -37,7 +37,6 @@ pub struct DeviceFrame {
     pub frame_id: i64,
     pub image_data: Vec<u8>,
     pub metadata: FrameMetadata,
-    pub machine_id: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -489,7 +488,6 @@ impl FrameCache {
                             device_id: device_data.device_name.clone(),
                             image_data: frame_data,
                             metadata,
-                            machine_id: chunk.machine_id.clone(),
                         });
                     }
                     _ => {
@@ -765,7 +763,6 @@ async fn extract_frame(
                         ocr_text: device_data.text.clone(),
                         browser_url: device_data.browser_url.clone(),
                     },
-                    machine_id: chunk.machine_id.clone(),
                 }],
             })
             .await?;

@@ -1687,7 +1687,6 @@ impl DatabaseManager {
         browser_url: Option<&str>,
         focused: Option<bool>,
         device_name: Option<&str>,
-        machine_id: Option<&str>,
         on_screen: Option<bool>,
     ) -> Result<Vec<SearchResult>, sqlx::Error> {
         self.search_with_tags(
@@ -1705,7 +1704,6 @@ impl DatabaseManager {
             browser_url,
             focused,
             device_name,
-            machine_id,
             on_screen,
             &[],
         )
@@ -1738,7 +1736,6 @@ impl DatabaseManager {
         browser_url: Option<&str>,
         focused: Option<bool>,
         device_name: Option<&str>,
-        machine_id: Option<&str>,
         // Issue #2436: when set, accessibility hits are restricted to
         // elements visually present (true) or off-screen (false) on the
         // captured frame. Falls through to the legacy frames_fts path
@@ -1787,7 +1784,6 @@ impl DatabaseManager {
                         browser_url,
                         focused,
                         device_name,
-                        machine_id,
                         tags,
                     ),
                     // Issue #2436: branch the accessibility plan on the
@@ -1847,7 +1843,6 @@ impl DatabaseManager {
                         browser_url,
                         focused,
                         device_name,
-                        machine_id,
                         tags,
                     )
                     .await?;
@@ -1974,7 +1969,6 @@ impl DatabaseManager {
         browser_url: Option<&str>,
         focused: Option<bool>,
         device_name: Option<&str>,
-        machine_id: Option<&str>,
         // Match only frames carrying ALL of these tags (vision_tags join).
         // Empty slice = no tag filter. See `search_with_tags`.
         tags: &[String],
@@ -2057,20 +2051,19 @@ impl DatabaseManager {
             AND (?4 IS NULL OR LENGTH(COALESCE(frames.full_text, ocr_text.text, '')) >= ?4)
             AND (?5 IS NULL OR LENGTH(COALESCE(frames.full_text, ocr_text.text, '')) <= ?5)
             AND (?6 IS NULL OR COALESCE(video_chunks.device_name, frames.device_name) LIKE '%' || ?6 || '%')
-            AND (?7 IS NULL OR frames.machine_id = ?7)
-            AND (?8 IS NULL OR frames.focused = ?8)
-            AND (?9 IS NULL OR frames.name LIKE '%' || ?9 || '%')
-            AND (json_array_length(?12) = 0 OR frames.id IN (
+            AND (?7 IS NULL OR frames.focused = ?7)
+            AND (?8 IS NULL OR frames.name LIKE '%' || ?8 || '%')
+            AND (json_array_length(?11) = 0 OR frames.id IN (
                 SELECT vt.vision_id
                 FROM vision_tags vt
                 JOIN tags t ON vt.tag_id = t.id
-                WHERE t.name IN (SELECT value FROM json_each(?12))
+                WHERE t.name IN (SELECT value FROM json_each(?11))
                 GROUP BY vt.vision_id
-                HAVING COUNT(DISTINCT t.name) = json_array_length(?12)
+                HAVING COUNT(DISTINCT t.name) = json_array_length(?11)
             ))
         GROUP BY frames.id
         ORDER BY frames.timestamp DESC
-        LIMIT ?10 OFFSET ?11
+        LIMIT ?9 OFFSET ?10
         "#,
             fts_join = if has_fts {
                 "JOIN frames_fts ON frames.id = frames_fts.rowid"
@@ -2086,7 +2079,7 @@ impl DatabaseManager {
 
         // Serialize the tag filter to a JSON array so the SQL can use
         // `json_each` / `json_array_length`. Empty array short-circuits the
-        // filter via the `json_array_length(?12) = 0` guard above.
+        // filter via the `json_array_length(?11) = 0` guard above.
         let tags_json = serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string());
 
         let query_builder = sqlx::query_as(&sql);
@@ -2098,7 +2091,6 @@ impl DatabaseManager {
             .bind(min_length.map(|l| l as i64))
             .bind(max_length.map(|l| l as i64))
             .bind(device_name)
-            .bind(machine_id)
             .bind(focused)
             .bind(frame_name)
             .bind(limit)
@@ -2825,8 +2817,7 @@ impl DatabaseManager {
             COALESCE(vc.device_name, f.device_name) as screen_device,
             COALESCE(vc.file_path, f.snapshot_path) as video_path,
             COALESCE(vc.fps, 0.033) as chunk_fps,
-            f.browser_url,
-            f.machine_id
+            f.browser_url
         FROM frames f
         LEFT JOIN video_chunks vc ON f.video_chunk_id = vc.id
         WHERE f.timestamp >= ?1 AND f.timestamp <= ?2
@@ -2855,7 +2846,6 @@ impl DatabaseManager {
                 timestamp,
                 offset_index,
                 fps: chunk_fps,
-                machine_id: row.try_get("machine_id").ok(),
                 ocr_entries: Vec::new(),
             });
 
@@ -2885,8 +2875,7 @@ impl DatabaseManager {
     }
 
     #[allow(clippy::too_many_arguments)]
-    /// Search accessibility table for accessibility tree text.
-    /// This reads from the `accessibility` table (written by the tree walker).
+    /// Search accessibility tree text, which the tree walker writes to `frames`.
     #[allow(clippy::too_many_arguments)]
     pub async fn search_accessibility(
         &self,
@@ -2898,7 +2887,6 @@ impl DatabaseManager {
         limit: u32,
         offset: u32,
     ) -> Result<Vec<UiContent>, sqlx::Error> {
-        // Now queries frames_fts (consolidated) instead of accessibility_fts
         let mut fts_parts = Vec::new();
         if !query.is_empty() {
             fts_parts.push(crate::text_normalizer::sanitize_fts5_query(query));
@@ -3639,7 +3627,7 @@ impl DatabaseManager {
 
         // NO orphan video_chunks cleanup here — done separately
 
-        // accessibility table was dropped by migration 20260312000000
+        // There is no accessibility table, but the result still carries a count for it.
         let accessibility_deleted: u64 = 0;
 
         // Delete ui_events
@@ -4555,7 +4543,6 @@ LIMIT ? OFFSET ?
     // ============================================================================
 
     /// Insert accessibility text as a snapshot frame with full_text populated.
-    /// This replaces the old accessibility table insert — data now lives in frames.
     pub async fn insert_accessibility_text(
         &self,
         app_name: &str,

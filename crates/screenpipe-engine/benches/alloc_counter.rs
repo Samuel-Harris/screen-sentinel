@@ -88,7 +88,6 @@ fn make_frame(id: i64) -> HotFrame {
         capture_trigger: "app_switch".into(),
         offset_index: id * 30,
         fps: 0.033,
-        machine_id: Some("abc123def456".into()),
     }
 }
 
