@@ -58,6 +58,8 @@ describe("Markdown images", () => {
     ["http", "![chart](http://tracker.example/pixel.png)", "http://tracker.example/pixel.png"],
     ["upper-case scheme", "![chart](HTTPS://tracker.example/p.png)", "HTTPS://tracker.example/p.png"],
     ["protocol-relative", "![chart](//tracker.example/p.png)", "https://tracker.example/p.png"],
+    ["scheme without slashes", "![chart](http:tracker.example/p.png)", "http:tracker.example/p.png"],
+    ["scheme with one slash", "![chart](http:/tracker.example/p.png)", "http:/tracker.example/p.png"],
     ["by reference", `![chart][1]\n\n[1]: ${REMOTE}`, REMOTE],
     ["video", "![chart](https://tracker.example/a.mp4)", "https://tracker.example/a.mp4"],
     ["local API as user info", "![chart](http://localhost:3030@tracker.example/p.png)", "http://localhost:3030@tracker.example/p.png"],

@@ -10,9 +10,18 @@ type HastParent = { children: { type: string }[] };
 
 const RELATIVE_BASE = "http://relative.invalid";
 
+function parseUrl(url: string): URL {
+  try {
+    // A base with the same scheme would make "http:host/a.png" a relative path.
+    return new URL(url);
+  } catch {
+    return new URL(url, RELATIVE_BASE);
+  }
+}
+
 function namesRemoteHost(url: string): boolean {
   try {
-    const { protocol, host, origin } = new URL(url, RELATIVE_BASE);
+    const { protocol, host, origin } = parseUrl(url);
     return (
       /^(https?|ftp|file):$/.test(protocol) &&
       host !== "" &&
