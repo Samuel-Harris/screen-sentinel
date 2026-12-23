@@ -105,7 +105,8 @@ pub struct AppState {
     pub ws_connection_count: Arc<AtomicUsize>,
     /// LRU cache for search results (10x faster for repeated queries)
     pub search_cache: SearchCache,
-    /// Enable PII removal from text content
+    /// Redact text that a route reads from a picture before storing it.
+    /// Capture redacts its own text before it reaches the database.
     pub use_pii_removal: bool,
     /// Video quality preset for frame extraction (JPEG quality).
     pub video_quality: String,

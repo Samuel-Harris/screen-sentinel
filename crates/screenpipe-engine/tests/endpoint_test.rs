@@ -24,6 +24,12 @@ mod tests {
     }
 
     async fn setup_test_app() -> (Router, Arc<DatabaseManager>) {
+        setup_test_app_with_redaction(false).await
+    }
+
+    async fn setup_test_app_with_redaction(
+        use_pii_removal: bool,
+    ) -> (Router, Arc<DatabaseManager>) {
         let unique_suffix = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
@@ -44,7 +50,7 @@ mod tests {
             SocketAddr::from(([127, 0, 0, 1], 23948)),
             screenpipe_dir,
             false,
-            false, // use_pii_removal
+            use_pii_removal,
             "balanced".to_string(),
         );
 
@@ -121,6 +127,14 @@ mod tests {
 
     async fn run_ocr_on_snapshot(image: &str) -> (StatusCode, serde_json::Value) {
         let (app, db) = setup_test_app().await;
+        run_ocr_in(app, &db, image).await
+    }
+
+    async fn run_ocr_in(
+        app: Router,
+        db: &DatabaseManager,
+        image: &str,
+    ) -> (StatusCode, serde_json::Value) {
         let frame_id = db
             .insert_snapshot_frame_with_ocr(
                 "monitor_1",
@@ -173,6 +187,44 @@ mod tests {
             assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
             let error = body["error"].as_str().unwrap();
             assert!(error.contains("no OCR engine is available"), "{error}");
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_stores_and_returns_redacted_text() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        );
+        for (use_pii_removal, shown, hidden) in [
+            (true, "[EMAIL]", Some("example.com")),
+            (false, "user@example.com", None),
+        ] {
+            let (app, db) = setup_test_app_with_redaction(use_pii_removal).await;
+            let (status, body) = run_ocr_in(app, &db, image).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+
+            let ocr_row = db
+                .execute_raw_sql("SELECT text, text_json FROM ocr_text LIMIT 1")
+                .await
+                .unwrap();
+            let frame = db
+                .execute_raw_sql("SELECT full_text FROM frames LIMIT 1")
+                .await
+                .unwrap();
+            for (place, value) in [
+                ("response", body),
+                ("text", ocr_row[0]["text"].clone()),
+                ("text_json", ocr_row[0]["text_json"].clone()),
+                ("full_text", frame[0]["full_text"].clone()),
+            ] {
+                let value = value.to_string();
+                assert!(value.contains(shown), "{place}: {value}");
+                if let Some(hidden) = hidden {
+                    assert!(!value.contains(hidden), "{place}: {value}");
+                }
+            }
         }
     }
 

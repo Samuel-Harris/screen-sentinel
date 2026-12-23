@@ -11,6 +11,7 @@ use axum::{
 use oasgen::{oasgen, OaSchema};
 
 use chrono::{DateTime, Utc};
+use screenpipe_capture::redact_ocr;
 use screenpipe_core::pii_removal::detect_pii_regions;
 use screenpipe_db::TextPosition;
 
@@ -838,9 +839,11 @@ pub async fn get_frame_text_data(
 }
 
 /// Run on-demand OCR on a frame that has no stored bounding boxes.
-/// Loads the snapshot JPEG, runs Apple Vision OCR, stores the result,
-/// and returns the text positions. Subsequent GET requests will hit the
-/// cached DB row. If OCR data already exists, returns it without re-running.
+/// Loads the snapshot JPEG, runs Apple Vision OCR, stores the result
+/// (redacted when PII removal is on), and returns the stored text positions.
+/// The list is empty if the result could not be stored. Subsequent GET
+/// requests will hit the cached DB row. If OCR data already exists, returns it
+/// without re-running.
 #[oasgen]
 pub async fn run_frame_ocr(
     State(state): State<Arc<AppState>>,
@@ -939,7 +942,12 @@ pub async fn run_frame_ocr(
         (status, JsonResponse(json!({ "error": e.to_string() })))
     })?;
 
-    // Store in DB for future reads (ignore errors — the result is still returned)
+    let (ocr_text, ocr_text_json) = if state.use_pii_removal {
+        redact_ocr(&ocr_text, &ocr_text_json)
+    } else {
+        (ocr_text, ocr_text_json)
+    };
+
     if !ocr_text.is_empty() {
         let engine = Arc::new(engine.into());
         if let Err(e) = state
@@ -954,7 +962,6 @@ pub async fn run_frame_ocr(
         }
     }
 
-    // Parse and return
     let text_positions = state
         .db
         .get_frame_text_positions(frame_id)
