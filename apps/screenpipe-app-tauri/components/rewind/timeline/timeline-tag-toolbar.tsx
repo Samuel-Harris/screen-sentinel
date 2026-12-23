@@ -171,7 +171,7 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 			const data = await resp.json();
 			toast({
 				title: "deleted",
-				description: `removed ${data.frames_deleted} frames, ${data.audio_transcriptions_deleted} audio segments`,
+				description: `removed ${data.frames_deleted} frames`,
 			});
 			posthog.capture("timeline_range_deleted", {
 				duration_ms: selectionRange.end.getTime() - selectionRange.start.getTime(),
@@ -230,7 +230,7 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 					<X className="w-3 h-3" />
 				</button>
 
-				{/* Selection info + ask AI */}
+				{/* Selection info */}
 				<div className="flex items-center justify-between gap-2 pr-4">
 					<div className="flex items-center gap-2 text-xs text-muted-foreground min-w-0">
 						<Tag className="w-3 h-3 flex-shrink-0" />
@@ -318,8 +318,8 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 				<AlertDialogHeader>
 					<AlertDialogTitle>delete time range?</AlertDialogTitle>
 					<AlertDialogDescription>
-						this will permanently delete all screen recordings, audio, and
-						transcriptions from {startTime} to {endTime} ({durationStr}).
+						this will permanently delete all screen recordings and screen
+						text from {startTime} to {endTime} ({durationStr}).
 						this cannot be undone.
 					</AlertDialogDescription>
 				</AlertDialogHeader>

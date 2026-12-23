@@ -20,13 +20,10 @@ struct NotificationAction: Codable {
     var primary: Bool?
     var id: String?
     var type: String?
-    var pipe: String?
-    var context: [String: AnyCodable]?
     var url: String?
     var method: String?
     var body: [String: AnyCodable]?
     var toast: String?
-    var open_in_chat: Bool?
 }
 
 struct NotificationPayload: Codable {

@@ -31,7 +31,6 @@ export default defineConfig({
 			".e2e/**",
 			"e2e/**",
 			"src-tauri/target/**",
-			"lib/utils/redact-pii.test.ts",
 			"components/__tests__/url-detection-benchmark.test.ts",
 			"lib/hooks/__tests__/timeline-reconnection.test.ts",
 			"lib/hooks/__tests__/timeline-store-logic.test.ts",

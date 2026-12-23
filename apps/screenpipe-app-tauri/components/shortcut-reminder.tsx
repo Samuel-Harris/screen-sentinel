@@ -15,12 +15,9 @@ export function ShortcutTracker() {
     // Shortcut events → "shortcut_used" PostHog event
     const shortcuts = [
       { event: "shortcut-show", name: "show_screenpipe" },
-      { event: "shortcut-show-chat", name: "show_chat" },
       { event: "open-search", name: "show_search" },
       { event: "shortcut-start-recording", name: "start_recording" },
       { event: "shortcut-stop-recording", name: "stop_recording" },
-      { event: "shortcut-start-audio", name: "start_audio" },
-      { event: "shortcut-stop-audio", name: "stop_audio" },
     ];
 
     shortcuts.forEach(({ event, name }) => {
@@ -37,7 +34,6 @@ export function ShortcutTracker() {
     const trayEvents = [
       { event: "tray-show-timeline", view: "timeline" },
       { event: "tray-show-search", view: "search" },
-      { event: "tray-show-chat", view: "chat" },
     ];
 
     trayEvents.forEach(({ event, view }) => {

@@ -117,7 +117,6 @@ function HomeContent() {
   }, [toggleSidebar]);
 
   const overlayData = useOverlayData({
-    includeDeviceLevels: false,
     includeOcrPulse: false,
     minIntervalMs: 1000,
     quantize: true,
@@ -172,15 +171,6 @@ function HomeContent() {
   const openSettings = useCallback((section: string = "general") => {
     router.push(`/settings?section=${section}`);
   }, [router]);
-  // Listen for open-settings events from child components (e.g. connections strip)
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      openSettings(detail?.section ?? "general");
-    };
-    window.addEventListener("open-settings", handler);
-    return () => window.removeEventListener("open-settings", handler);
-  }, [openSettings]);
 
   const renderMainSection = () => {
     switch (activeSection) {

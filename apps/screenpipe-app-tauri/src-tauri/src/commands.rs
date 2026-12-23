@@ -144,7 +144,7 @@ fn native_notif_action_callback_inner(json_ptr: *const std::os::raw::c_char) {
         return;
     }
 
-    // Everything else (api, mute, dismiss, auto_dismiss, legacy string
+    // Everything else (api, dismiss, auto_dismiss, legacy string
     // actions) still goes to the JS handler.
     let _ = app.emit("native-notification-action", &json);
 }

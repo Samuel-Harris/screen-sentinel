@@ -515,8 +515,7 @@ mod tests {
     #[test]
     fn test_phone_no_false_positive_on_accessibility_bounds() {
         // Accessibility tree bounding box coordinates must NOT be redacted as phone numbers.
-        // Real bug: the TS redactPii() in share-logs-button.tsx was mangling these values
-        // e.g. "left": 47692 became "left": [PHONE]7692
+        // A loose phone pattern turns "left": 47692 into "left": [PHONE]7692.
         let bounds_json = r#"{"left": 47692, "top": 111658, "width": 44767, "height": 39496}"#;
         assert_eq!(remove_pii(bounds_json), bounds_json);
 

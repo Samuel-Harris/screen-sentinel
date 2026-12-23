@@ -9,7 +9,7 @@ import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
 import { Badge } from "../ui/badge";
 import { useDiskUsage } from "@/lib/hooks/use-disk-usage";
-import { RefreshCw, HardDrive, Folder, Video, Mic, Database, Calculator, FileText } from "lucide-react";
+import { RefreshCw, HardDrive, Folder, Video, Database, Calculator, FileText } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 import { cn } from "@/lib/utils";
 import { Progress } from "../ui/progress";
@@ -158,10 +158,6 @@ export function DiskUsageSection() {
                   </div>
                 ));
               })()}
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Audio</span>
-                <span className="font-medium">{diskUsage?.media.audios_size || "0 KB"}</span>
-              </div>
               <div className="flex items-center justify-between text-xs pt-1 border-t">
                 <span className="font-medium">Total</span>
                 <span className="font-bold">{diskUsage?.media.total_media_size || "0 KB"}</span>
@@ -193,10 +189,6 @@ export function DiskUsageSection() {
               {diskUsage?.other?.logs_size?.includes("GB") && (
                 <p className="text-[11px] text-destructive mt-1">⚠️ Logs are large. Delete old ones at ~/.screenpipe/*.log</p>
               )}
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Pipes</span>
-                <span className="font-medium">{diskUsage?.other?.pipes_size || "0 KB"}</span>
-              </div>
               {diskUsage?.other?.other_size && diskUsage.other.other_size !== "0 B" && (
                 <div className="flex items-center justify-between text-xs">
                   <span className="text-muted-foreground">Other</span>

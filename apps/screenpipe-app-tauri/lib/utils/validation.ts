@@ -61,22 +61,14 @@ export const settingsStoreSchema = z.object({
   // AI Settings
   aiPresets: z.array(aiPresetSchema),
   openaiApiKey: z.string(),
-  deepgramApiKey: z.string(),
   aiModel: z.string().min(1, "AI model is required"),
   customPrompt: z.string().min(10, "Custom prompt must be at least 10 characters"),
   aiProviderType: aiProviderTypeSchema,
   aiUrl: z.string().url("Invalid AI URL format"),
   aiMaxContextChars: z.number().int().min(1000).max(2000000),
   
-  // Audio Settings
-  audioTranscriptionEngine: z.string().min(1, "Audio transcription engine is required"),
-  meetingLiveTranscriptionEnabled: z.boolean().optional(),
-  meetingLiveTranscriptionProvider: z.string().optional(),
-  audioDevices: z.array(z.string()),
-  disableAudio: z.boolean(),
-  languages: z.array(z.string()),
-  
   // Video Settings
+  languages: z.array(z.string()),
   ocrEngine: z.string().min(1, "OCR engine is required"),
   monitorIds: z.array(z.string()),
   ignoredWindows: z.array(z.string()),
@@ -101,14 +93,10 @@ export const settingsStoreSchema = z.object({
   showScreenpipeShortcut: z.string(),
   startRecordingShortcut: z.string(),
   stopRecordingShortcut: z.string(),
-  startAudioShortcut: z.string(),
-  stopAudioShortcut: z.string(),
-  pipeShortcuts: z.record(z.string()),
   showShortcutOverlay: z.boolean().optional(),
   
   // Other
   isLoading: z.boolean(),
-  installedPipes: z.array(z.any()), // Define proper pipe schema if needed
   userId: z.string(),
   analyticsId: z.string(),
   embeddedLLM: embeddedLLMSchema,
@@ -190,7 +178,6 @@ export const sanitizeValue = (field: ExtendedSettingsKeys, value: any): any => {
     case "ignoredWindows":
     case "includedWindows":
     case "ignoredUrls":
-    case "audioDevices":
     case "monitorIds":
     case "languages":
       return Array.isArray(value) ? value.filter(Boolean) : [];

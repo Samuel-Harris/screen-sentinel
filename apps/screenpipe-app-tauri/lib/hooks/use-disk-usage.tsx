@@ -15,7 +15,6 @@ export interface MonitorUsage {
 
 export interface DiskUsedByMedia {
   videos_size: string;
-  audios_size: string;
   total_media_size: string;
   monitors: MonitorUsage[];
 }
@@ -23,7 +22,6 @@ export interface DiskUsedByMedia {
 export interface DiskUsedByOther {
   database_size: string;
   logs_size: string;
-  pipes_size: string;
   other_size: string;
 }
 
