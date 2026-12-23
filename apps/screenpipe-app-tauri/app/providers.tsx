@@ -5,7 +5,7 @@
 "use client";
 import { useEffect, useState, Suspense } from "react";
 import { ChangelogDialogProvider } from "@/lib/hooks/use-changelog-dialog";
-import { SettingsProvider } from "@/lib/hooks/use-settings";
+import { SettingsProvider, useSettings } from "@/lib/hooks/use-settings";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PermissionMonitorProvider } from "@/lib/hooks/use-permission-monitor";
 import { AuthGuard } from "@/lib/auth-guard";
@@ -14,7 +14,6 @@ import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { commands } from "@/lib/utils/tauri";
 import { formatConsoleArgs } from "@/lib/utils/console-log-format";
 import { useUpdateListener } from "@/components/update-banner";
-import { AppEntitlementGate } from "@/components/app-entitlement-gate";
 import { DeeplinkHandler } from "@/components/deeplink-handler";
 import { usePathname } from "next/navigation";
 
@@ -27,6 +26,13 @@ import { usePathname } from "next/navigation";
 function UpdateListenerMount() {
   useUpdateListener();
   return null;
+}
+
+/// `useSettings` returns defaults until the load finishes, so a page mounted
+/// before then would show, and could save, settings the user did not choose.
+function AfterSettingsLoad({ children }: { children: React.ReactNode }) {
+  const { isSettingsLoaded } = useSettings();
+  return isSettingsLoaded ? <>{children}</> : null;
 }
 
 export const Providers = forwardRef<
@@ -47,10 +53,6 @@ export const Providers = forwardRef<
   // succeeds; the post-mount effect flips mounted=true and the real tree
   // renders client-only without a hydration step.
   const [mounted, setMounted] = useState(false);
-  // The deep-link handler (which turns the screenpipe:// login callback into a
-  // loadUser call) MUST stay mounted outside the entitlement gate. Otherwise the
-  // "sign in required" screen unmounts it and the login token is dropped, so
-  // sign-in can never complete and the user is locked out for good.
   const pathname = usePathname();
   const isOverlay = pathname === "/shortcut-reminder";
   useEffect(() => {
@@ -129,7 +131,7 @@ export const Providers = forwardRef<
                 {mounted ? (
                   <>
                     {!isOverlay && <DeeplinkHandler />}
-                    <AppEntitlementGate>{children}</AppEntitlementGate>
+                    <AfterSettingsLoad>{children}</AfterSettingsLoad>
                   </>
                 ) : null}
               </PermissionMonitorProvider>
