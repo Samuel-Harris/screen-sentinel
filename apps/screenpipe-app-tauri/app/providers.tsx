@@ -6,6 +6,7 @@
 import { useEffect, useState, Suspense } from "react";
 import { ChangelogDialogProvider } from "@/lib/hooks/use-changelog-dialog";
 import { SettingsProvider, useSettings } from "@/lib/hooks/use-settings";
+import SplashScreen from "@/components/splash-screen";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PermissionMonitorProvider } from "@/lib/hooks/use-permission-monitor";
 import { AuthGuard } from "@/lib/auth-guard";
@@ -28,11 +29,17 @@ function UpdateListenerMount() {
   return null;
 }
 
-/// `useSettings` returns defaults until the load finishes, so a page mounted
-/// before then would show, and could save, settings the user did not choose.
+// These windows float over other apps, so a splash screen would cover them. The
+// overlay is transparent too, but its page fills it.
+const TRANSPARENT_PANELS = ["/search", "/notification-panel", "/shortcut-reminder"];
+
+// `useSettings` returns defaults until the load finishes, so a page mounted
+// before then would show, and could save, settings the user did not choose.
 function AfterSettingsLoad({ children }: { children: React.ReactNode }) {
   const { isSettingsLoaded } = useSettings();
-  return isSettingsLoaded ? <>{children}</> : null;
+  const pathname = usePathname();
+  if (isSettingsLoaded) return <>{children}</>;
+  return TRANSPARENT_PANELS.includes(pathname) ? null : <SplashScreen />;
 }
 
 export const Providers = forwardRef<

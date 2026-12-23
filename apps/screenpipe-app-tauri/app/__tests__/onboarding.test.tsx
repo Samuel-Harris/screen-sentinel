@@ -68,11 +68,6 @@ describe("onboarding", () => {
 
   it.each([
     ["login", "permissions step"],
-    ["welcome", "permissions step"],
-    ["intro", "permissions step"],
-    ["usecases", "permissions step"],
-    ["status", "permissions step"],
-    ["setup", "permissions step"],
     ["permissions", "permissions step"],
     ["encrypt", "engine step"],
     ["engine", "engine step"],

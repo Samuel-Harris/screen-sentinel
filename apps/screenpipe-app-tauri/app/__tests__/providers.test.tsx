@@ -7,7 +7,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 
 const mocks = vi.hoisted(() => ({
   stopScreenpipe: vi.fn().mockResolvedValue(undefined),
-  state: { isSettingsLoaded: true, user: null as Record<string, unknown> | null },
+  state: {
+    isSettingsLoaded: true,
+    pathname: "/home",
+    user: null as Record<string, unknown> | null,
+  },
 }));
 
 vi.mock("@/lib/hooks/use-settings", () => ({
@@ -40,7 +44,7 @@ vi.mock("@/components/update-banner", () => ({ useUpdateListener: () => {} }));
 vi.mock("@/components/deeplink-handler", () => ({
   DeeplinkHandler: () => <div>deep links</div>,
 }));
-vi.mock("next/navigation", () => ({ usePathname: () => "/home" }));
+vi.mock("next/navigation", () => ({ usePathname: () => mocks.state.pathname }));
 
 import { Providers } from "../providers";
 
@@ -48,6 +52,7 @@ describe("Providers", () => {
   beforeEach(() => {
     mocks.stopScreenpipe.mockClear();
     mocks.state.isSettingsLoaded = true;
+    mocks.state.pathname = "/home";
     mocks.state.user = null;
   });
 
@@ -76,4 +81,34 @@ describe("Providers", () => {
 
     expect(screen.getByText("app")).toBeInTheDocument();
   });
+
+  it.each(["/home", "/overlay", "/settings", "/onboarding"])(
+    "shows the splash screen at %s until settings have loaded",
+    (pathname) => {
+      mocks.state.pathname = pathname;
+      mocks.state.isSettingsLoaded = false;
+      const { rerender } = render(<Providers>app</Providers>);
+
+      expect(screen.getByRole("img", { name: "screenpipe Logo" })).toBeInTheDocument();
+      expect(screen.queryByText("app")).not.toBeInTheDocument();
+
+      mocks.state.isSettingsLoaded = true;
+      rerender(<Providers>app</Providers>);
+
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+      expect(screen.getByText("app")).toBeInTheDocument();
+    },
+  );
+
+  it.each(["/search", "/notification-panel", "/shortcut-reminder"])(
+    "leaves the transparent panel at %s empty until settings have loaded",
+    (pathname) => {
+      mocks.state.pathname = pathname;
+      mocks.state.isSettingsLoaded = false;
+      render(<Providers>app</Providers>);
+
+      expect(screen.queryByRole("img")).not.toBeInTheDocument();
+      expect(screen.queryByText("app")).not.toBeInTheDocument();
+    },
+  );
 });

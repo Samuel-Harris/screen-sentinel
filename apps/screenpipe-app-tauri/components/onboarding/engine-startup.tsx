@@ -44,9 +44,6 @@ const HIDE_THUMBS_AFTER_MS = 10000;
 const MIN_FRAME_B64_LEN = 1000;
 
 // Boot phases emitted by the Rust backend — see src-tauri/src/health.rs.
-// We use these to show actionable copy during long migrations (Mike Cloke
-// 2026-04-22 had a 31.5GB db, migration took 13.2s, old UI flipped to
-// "stuck" after 15s instead of waiting).
 type BootPhaseSnapshot = {
   phase:
     | "idle"
@@ -81,13 +78,7 @@ export default function EngineStartup({
   const [serverStarted, setServerStarted] = useState(false);
   const [visionReady, setVisionReady] = useState(false);
   const [isTakingLonger, setIsTakingLonger] = useState(false);
-  // When spawn_screenpipe rejects (e.g. TCC permission denied) we used to
-  // swallow the error and let the 15s "stuck" timer fire with empty boot phase.
-  // Now we surface the real reason immediately.
   const [spawnError, setSpawnError] = useState<string | null>(null);
-  const [spawnErrorKind, setSpawnErrorKind] = useState<
-    "permission" | "other" | null
-  >(null);
   const [isResettingPerm, setIsResettingPerm] = useState(false);
   // Bundle id of the running app — surfaces in the stuck UI so users who
   // switched between prod / beta / dev / enterprise builds understand why
@@ -109,6 +100,14 @@ export default function EngineStartup({
 
   // Boot phase — polled via Tauri IPC, available before HTTP server binds
   const [bootPhase, setBootPhase] = useState<BootPhaseSnapshot | null>(null);
+
+  // Read from the current phase, not stored, so that a retry which reaches the
+  // database migration goes back to waiting.
+  const bootFailed = state === "starting" && bootPhase?.phase === "error";
+  const isStuck = state === "stuck" || bootFailed;
+  const startError = spawnError ?? (bootFailed ? bootPhase.error : null);
+  // Other failures, such as an unwritable data folder, also mention permission.
+  const needsScreenRecording = /screen recording permission/i.test(startError ?? "");
 
   const hasAdvancedRef = useRef(false);
   const mountTimeRef = useRef(Date.now());
@@ -149,7 +148,8 @@ export default function EngineStartup({
           return;
         }
 
-        await commands.spawnScreenpipe(null);
+        const result = await commands.spawnScreenpipe(null);
+        if (result.status === "error") throw result.error;
       } catch (err) {
         const message =
           typeof err === "string"
@@ -159,12 +159,7 @@ export default function EngineStartup({
               : String(err ?? "unknown error");
         console.error("failed to start screenpipe:", message);
 
-        const kind: "permission" | "other" = /permission/i.test(message)
-          ? "permission"
-          : "other";
-
         setSpawnError(message);
-        setSpawnErrorKind(kind);
         // Flip straight to "stuck" so the user sees the real reason now,
         // instead of waiting out the 15s generic-stuck timer.
         setState("stuck");
@@ -339,16 +334,6 @@ export default function EngineStartup({
     return () => clearTimeout(timer);
   }, [state]);
 
-  // Timers for taking-longer and stuck.
-  //
-  // The stuck timer used to fire unconditionally after 15s. That was wrong
-  // for users with large databases: their migration takes 13-60+ seconds
-  // (Mike Cloke had a 31.5GB db), and the UI flipped to "stuck"
-  // while the migration was still running fine.
-  //
-  // We now re-arm the stuck timer every time a genuine progress signal
-  // arrives (new boot phase), so it only fires when nothing has changed
-  // for STUCK_TIMEOUT_MS.
   useEffect(() => {
     const longerTimer = setTimeout(
       () => setIsTakingLonger(true),
@@ -360,9 +345,8 @@ export default function EngineStartup({
 
   useEffect(() => {
     if (state === "running" || state === "live-feed" || state === "stuck") return;
-    // If backend is actively progressing (or reports error explicitly) we
-    // don't want to fire the generic "stuck" path on a timer. The backend's
-    // own error path will set phase=error, which we handle separately.
+    // A reported error already shows as stuck, and must stop doing so if a retry
+    // makes progress.
     if (bootPhase?.phase === "error") return;
     const stuckTimer = setTimeout(() => {
       // Re-check at fire time — state or phase may have advanced.
@@ -372,8 +356,8 @@ export default function EngineStartup({
           "migrating_database",
         ];
         if (bootPhase && activePhases.includes(bootPhase.phase)) {
-          // Progress is happening — don't flip to stuck. Timer will re-arm
-          // when bootPhase updates.
+          // Migrating a large database can take minutes. The timer re-arms when
+          // the phase changes.
           return current;
         }
         return "stuck";
@@ -391,13 +375,6 @@ export default function EngineStartup({
   }, [settings.aiPresets.length, settings.user?.cloud_subscribed, updateSettings]);
 
   const handleContinue = async () => {
-    try {
-      await ensureDefaultPreset();
-    } catch {}
-    handleNextSlide();
-  };
-
-  const handleSkip = async () => {
     try {
       await ensureDefaultPreset();
     } catch {}
@@ -570,7 +547,7 @@ export default function EngineStartup({
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={handleSkip}
+                onClick={handleContinue}
                 className="font-mono text-[11px] text-muted-foreground/40 hover:text-muted-foreground transition-colors lowercase"
               >
                 skip — i&apos;ll show you later when there&apos;s more to see
@@ -619,6 +596,7 @@ export default function EngineStartup({
             large installs"), else the generic "starting engine..." hint. */}
         <AnimatePresence>
           {state === "starting" &&
+            !bootFailed &&
             (bootPhase?.message || isTakingLonger) && (
               <motion.p
                 key={bootPhase?.phase ?? "taking-longer"}
@@ -634,7 +612,7 @@ export default function EngineStartup({
 
         {/* Stuck UI */}
         <AnimatePresence>
-          {state === "stuck" && (
+          {isStuck && (
             <motion.div
               className="flex flex-col items-center space-y-3 mt-5 max-w-[460px]"
               initial={{ opacity: 0, y: 10 }}
@@ -644,7 +622,7 @@ export default function EngineStartup({
               {/* When we know exactly why startup failed (e.g. TCC permission
                   denied) show the real reason instead of a generic
                   prompt. */}
-              {spawnErrorKind === "permission" ? (
+              {needsScreenRecording ? (
                 <>
                   <p className="font-mono text-sm text-foreground text-center">
                     screen recording permission is required.
@@ -695,13 +673,13 @@ export default function EngineStartup({
                   </button>
                 </>
               ) : (
-                spawnError && (
+                startError && (
                   <>
                     <p className="font-mono text-sm text-foreground text-center">
                       engine failed to start.
                     </p>
                     <p className="font-mono text-[11px] text-muted-foreground text-center leading-relaxed break-words">
-                      {spawnError}
+                      {startError}
                     </p>
                     {bundleId && (
                       <p className="font-mono text-[10px] text-muted-foreground/60 text-center">
@@ -713,7 +691,7 @@ export default function EngineStartup({
                 )
               )}
               <button
-                onClick={handleSkip}
+                onClick={handleContinue}
                 className="font-mono text-xs text-muted-foreground hover:text-foreground transition-colors underline underline-offset-4"
               >
                 continue without recording →

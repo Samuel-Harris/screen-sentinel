@@ -55,7 +55,6 @@ export default function OnboardingPage() {
     init();
   }, []);
 
-  // Set window size + track view when slide changes
   useEffect(() => {
     if (!currentSlide) return;
     setWindowSizeForSlide(currentSlide);
