@@ -1042,8 +1042,8 @@ async fn main() -> anyhow::Result<()> {
         let labels = config.pii_redaction_labels.clone();
         tokio::spawn(async move {
             // Per-label allow-list from the `piiRedactionLabels` setting
-            // (default ["secret"]). Local adapters filter client-side via
-            // this policy.
+            // (default ["secret"]). The pipeline filters every adapter's
+            // spans through this policy.
             let policy = TextRedactionPolicy::from_labels(&labels);
             info!(
                 "fetching v45 phase 3 ONNX text redactor (~278 MB INT8 on first run, \
@@ -1113,7 +1113,7 @@ async fn main() -> anyhow::Result<()> {
             // The worker runs for the lifetime of the engine. We don't
             // join its handle — when the process exits the runtime
             // tears down the task. If we ever want graceful shutdown
-            // (drain in-flight HTTP calls), wire `_worker_handle` into
+            // (finish the batch in progress), wire `_worker_handle` into
             // the shutdown_tx flow.
         });
     }
@@ -1135,8 +1135,8 @@ async fn main() -> anyhow::Result<()> {
         use screenpipe_redact::{ImageRedactionPolicy, ImageRedactor};
         use std::sync::Arc;
 
-        // The desktop app intentionally uses the ONNX image redactor for
-        // local mode. Keep the standalone CLI on that same stable path by
+        // The desktop app intentionally uses the ONNX image redactor.
+        // Keep the standalone CLI on that same stable path by
         // default: the MLX RF-DETR port is still experimental and can crash
         // the process while reconciling large frame backlogs. Developers can
         // still opt in while iterating on that runtime.

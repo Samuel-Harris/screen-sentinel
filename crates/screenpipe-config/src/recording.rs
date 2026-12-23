@@ -291,18 +291,6 @@ pub struct RecordingSettings {
     pub listen_on_lan: bool,
 }
 
-impl RecordingSettings {
-    /// Returns the user ID if actually set (non-empty).
-    pub fn effective_user_id(&self) -> Option<&str> {
-        let id = self.user_id.as_str();
-        if id.is_empty() {
-            None
-        } else {
-            Some(id)
-        }
-    }
-}
-
 impl Default for RecordingSettings {
     fn default() -> Self {
         Self {

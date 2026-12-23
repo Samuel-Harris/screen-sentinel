@@ -201,11 +201,10 @@ curl -X POST http://localhost:3030/raw_sql \
 
 | Table | Key Columns | Time Column |
 |-------|-------------|-------------|
-| `frames` | `app_name`, `window_name`, `browser_url`, `focused` | `timestamp` |
+| `frames` | `app_name`, `window_name`, `browser_url`, `focused`, `accessibility_text` | `timestamp` |
 | `ocr_text` | `text`, `app_name`, `window_name` | join via `frame_id` |
 | `elements` | `source`, `role`, `text`, `bounds_*` | join via `frame_id` |
 | `ui_events` | `event_type`, `app_name`, `window_title`, `browser_url` | `timestamp` |
-| `accessibility` | `app_name`, `window_name`, `text_content`, `browser_url` | `timestamp` |
 | `memories` | `content`, `source`, `tags`, `importance` | `created_at` |
 
 ### Example Queries
@@ -295,12 +294,12 @@ The notification body supports **markdown**: `**bold**`, `` `inline code` ``, an
 # Simple notification
 curl -X POST http://localhost:11435/notify \
   -H "Content-Type: application/json" \
-  -d '{"title": "3 new voice memos", "body": "found recordings from today"}'
+  -d '{"title": "Daily summary ready", "body": "most of today was in VS Code"}'
 
 # Markdown body with links
 curl -X POST http://localhost:11435/notify \
   -H "Content-Type: application/json" \
-  -d '{"title": "Meeting summary", "body": "**Q3 Planning** notes saved\n\nopen [meeting notes](~/Documents/notes/q3.md) or view [recording](screenpipe://timeline)"}'
+  -d '{"title": "Research notes", "body": "**Q3 Planning** notes saved\n\nopen [notes](~/Documents/notes/q3.md) or view [timeline](screenpipe://timeline)"}'
 
 # Link to a local file (absolute path or ~ path)
 curl -X POST http://localhost:11435/notify \
@@ -312,7 +311,7 @@ curl -X POST http://localhost:11435/notify \
 # screenpipe:// in-app routes. `type: "dismiss"` closes the notification.
 curl -X POST http://localhost:11435/notify \
   -H "Content-Type: application/json" \
-  -d '{"title": "Meeting summary", "body": "**Q3 Planning**\n- Budget approved", "actions": [{"id": "view", "label": "view", "type": "deeplink", "url": "screenpipe://timeline"}, {"id": "skip", "label": "skip", "type": "dismiss"}]}'
+  -d '{"title": "Daily summary", "body": "**Q3 Planning**\n- 2h in the budget sheet", "actions": [{"id": "view", "label": "view", "type": "deeplink", "url": "screenpipe://timeline"}, {"id": "skip", "label": "skip", "type": "dismiss"}]}'
 
 # External URL action (opens in browser)
 curl -X POST http://localhost:11435/notify \

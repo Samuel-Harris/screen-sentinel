@@ -6,15 +6,15 @@
 //!
 //! ## Why this crate exists
 //!
-//! Screenpipe captures OCR text, accessibility-tree text, audio
-//! transcripts, and clipboard contents. Some of that text is PII the
-//! user does not want to forward to a remote LLM, share via a pipe,
-//! or surface in cross-app search.
+//! Screenpipe captures OCR text, accessibility-tree text, typed text,
+//! and clipboard contents. Some of that text is PII the user does not
+//! want to surface in search or hand to an AI client that reads the
+//! local API.
 //!
-//! Inline redaction would tax the capture hot path (200-500 ms / row,
-//! stalls when a remote provider is unreachable). This crate runs the
-//! redactor as a **background reconciliation worker** instead — same
-//! shape as the FTS / migration backfill workers already in the repo.
+//! Inline redaction would put model inference on the capture hot path.
+//! This crate runs the redactor as a **background reconciliation
+//! worker** instead — same shape as the FTS / migration backfill
+//! workers already in the repo.
 //! Capture stays fast; redaction trails behind by a configurable
 //! polling interval.
 //!
@@ -99,10 +99,7 @@ pub struct RedactionOutput {
 /// Anything that takes text and returns redacted text.
 ///
 /// Implementors **must** be safe to call concurrently and **must not**
-/// hold long-lived locks. The reconciliation worker calls
-/// [`redact_batch`](Redactor::redact_batch) from a single tokio task at
-/// a time, but in-process callers (the search-time path) may call
-/// [`redact`](Redactor::redact) from many tasks concurrently.
+/// hold long-lived locks.
 #[async_trait]
 pub trait Redactor: Send + Sync {
     /// A short identifier — historically written into the database

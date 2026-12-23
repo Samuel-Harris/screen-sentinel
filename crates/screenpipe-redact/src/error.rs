@@ -6,12 +6,8 @@ use thiserror::Error;
 
 #[derive(Error, Debug)]
 pub enum RedactError {
-    /// Network / HTTP error talking to a remote redactor.
-    #[error("redactor http request failed: {0}")]
-    Http(#[from] reqwest::Error),
-
-    /// I/O or runtime failure inside a local redactor (model load,
-    /// tokenization, etc.).
+    /// I/O or runtime failure inside a redactor (model download, model
+    /// load, tokenization, etc.).
     #[error("redactor runtime error: {0}")]
     Runtime(String),
 

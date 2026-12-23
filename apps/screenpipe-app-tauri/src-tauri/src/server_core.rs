@@ -277,9 +277,9 @@ impl ServerCore {
         // Settings → Privacy → "AI PII removal". Both run on-device.
 
         // User-selected redaction classes (the `piiRedactionLabels`
-        // setting, default ["secret"]). Local adapters return spans and
-        // we filter client-side via the text/image policies built from
-        // this list. `secret` is always included regardless (see
+        // setting, default ["secret"]). The redactors return spans of every
+        // class, and the text/image policies built from this list filter
+        // them. `secret` is always included regardless (see
         // screenpipe_redact::parse_allow_list).
         let pii_labels = config.pii_redaction_labels.clone();
 
@@ -295,15 +295,13 @@ impl ServerCore {
             use screenpipe_redact::Redactor;
             use screenpipe_redact::TextRedactionPolicy;
 
-            // The text "AI" step runs on-device. First run downloads the
-            // model in the background; until the download finishes the
-            // worker runs regex-only.
+            // The text "AI" step runs on-device. No row is redacted, not even
+            // by the regex pass, until the model has loaded or failed to load.
             //
             // The worker is destructive-only: it overwrites the source
-            // columns (`text` / `transcription` / `text_content` /
-            // `accessibility_text`) with the redacted text and stamps
-            // `*_redacted_at`. That's what the user-facing "AI PII
-            // removal" toggle means. The 20260507 migration drops the
+            // columns (`text` / `text_content` / `accessibility_text`)
+            // with the redacted text and stamps `*_redacted_at`. That's
+            // what the user-facing "AI PII removal" toggle means. The 20260507 migration drops the
             // dead duplicate columns the old non-destructive mode used.
             //
             // Spawn the download+load off the boot path
@@ -334,7 +332,7 @@ impl ServerCore {
                         info!(
                             model = adapter.name(),
                             version = adapter.version(),
-                            "starting async text-PII reconciliation worker (backend=local)"
+                            "starting async text-PII reconciliation worker"
                         );
                         let ai: Arc<dyn Redactor> = Arc::new(adapter);
                         Pipeline::regex_then_ai(
@@ -356,7 +354,7 @@ impl ServerCore {
                                     model = adapter.name(),
                                     version = adapter.version(),
                                     "starting async text-PII reconciliation worker \
-                                     (backend=local, fallback)"
+                                     (fallback)"
                                 );
                                 let ai: Arc<dyn Redactor> = Arc::new(adapter);
                                 Pipeline::regex_then_ai(
@@ -406,7 +404,7 @@ impl ServerCore {
                         info!(
                             model = detector.name(),
                             version = detector.version(),
-                            "starting async image-PII worker (backend=local)"
+                            "starting async image-PII worker"
                         );
                         let detector_arc = Arc::new(detector) as Arc<dyn ImageRedactor>;
                         let _ = ImageWorker::new(
@@ -421,7 +419,7 @@ impl ServerCore {
                     }
                     Err(e) => {
                         warn!(
-                            "image-PII (local) enabled but couldn't load local rfdetr image \
+                            "image-PII enabled but couldn't load the rfdetr image \
                              model; skipping: {e}."
                         );
                     }

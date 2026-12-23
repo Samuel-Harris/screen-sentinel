@@ -11,7 +11,7 @@
 //!    we only do regex pre-pass at most once per unique input.
 //! 3. **AI fallback** (ONNX / OPF) runs on inputs the regex pass
 //!    didn't fully redact AND that are long enough to be worth the
-//!    round-trip. The AI redactor's input is the *post-regex* text,
+//!    inference. The AI redactor's input is the *post-regex* text,
 //!    so the regex placeholders survive into the final output.
 //! 4. **Graceful failure**: if the AI redactor returns
 //!    [`RedactError::Unavailable`] or any transient error, the regex
@@ -112,7 +112,7 @@ impl Pipeline {
         Self::regex_only_with_policy(TextRedactionPolicy::default())
     }
 
-    /// Regex-only pipeline with an explicit policy. Used as the local
+    /// Regex-only pipeline with an explicit policy. Used as the
     /// fallback when neither AI adapter loads but the user still
     /// selected classes the deterministic regex pass can catch
     /// (emails, phones, cards, connection strings, …) — without this
@@ -190,11 +190,11 @@ impl Redactor for Pipeline {
                 let ai = self.ai.as_ref().expect("checked above");
                 match ai.redact(&current.redacted).await {
                     Ok(ai_out) => {
-                        // Filter to the allow-list client-side + re-
-                        // render from `input` (= the regex-redacted
-                        // text). Now the AI's redacted string carries
-                        // only allowed-class placeholders, alongside
-                        // the regex pass's already-allowed ones.
+                        // Filter to the allow-list + re-render from
+                        // `input` (= the regex-redacted text). Now the
+                        // AI's redacted string carries only allowed-
+                        // class placeholders, alongside the regex
+                        // pass's already-allowed ones.
                         let redacted = apply_policy(ai_out, &self.cfg.policy).redacted;
                         current = RedactionOutput {
                             input: current.input,
@@ -209,20 +209,9 @@ impl Redactor for Pipeline {
                         // Transient failure — log via tracing, keep
                         // regex output. We do NOT fail the whole
                         // batch because that would block the
-                        // reconciliation worker. Walk the error
-                        // chain so we surface the underlying cause
-                        // (TLS handshake / DNS / refused / etc.)
-                        // rather than just the catchall wrapper.
-                        let mut detail = format!("{}", e);
-                        let mut src: Option<&dyn std::error::Error> = std::error::Error::source(&e);
-                        while let Some(s) = src {
-                            detail.push_str(" → ");
-                            detail.push_str(&s.to_string());
-                            src = s.source();
-                        }
+                        // reconciliation worker.
                         tracing::warn!(
                             error = %e,
-                            detail = %detail,
                             "AI redactor failed; falling back to regex-only output"
                         );
                     }
@@ -244,12 +233,13 @@ mod tests {
     use async_trait::async_trait;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    /// Test-only AI redactor that uppercases + counts calls.
-    struct UppercaseAi {
+    /// Test-only AI redactor that finds one secret and one person, neither
+    /// of which the regex pass detects, and counts calls.
+    struct FakeAi {
         calls: AtomicUsize,
     }
 
-    impl UppercaseAi {
+    impl FakeAi {
         fn new() -> Self {
             Self {
                 calls: AtomicUsize::new(0),
@@ -258,9 +248,9 @@ mod tests {
     }
 
     #[async_trait]
-    impl Redactor for UppercaseAi {
+    impl Redactor for FakeAi {
         fn name(&self) -> &str {
-            "uppercase"
+            "fake"
         }
         fn version(&self) -> u32 {
             42
@@ -272,10 +262,29 @@ mod tests {
             self.calls.fetch_add(texts.len(), Ordering::SeqCst);
             Ok(texts
                 .iter()
-                .map(|t| RedactionOutput {
-                    input: t.clone(),
-                    redacted: t.to_uppercase(),
-                    spans: vec![],
+                .map(|t| {
+                    let mut spans: Vec<RedactedSpan> = [
+                        ("Alice", crate::SpanLabel::Person),
+                        ("hunter2", crate::SpanLabel::Secret),
+                    ]
+                    .into_iter()
+                    .filter_map(|(needle, label)| {
+                        let start = t.find(needle)?;
+                        Some(RedactedSpan {
+                            start,
+                            end: start + needle.len(),
+                            label,
+                            text: needle.to_string(),
+                            subtype: None,
+                        })
+                    })
+                    .collect();
+                    spans.sort_by_key(|s| s.start);
+                    RedactionOutput {
+                        input: t.clone(),
+                        redacted: render_with_spans(t, &spans),
+                        spans,
+                    }
                 })
                 .collect())
         }
@@ -299,20 +308,24 @@ mod tests {
 
     #[tokio::test]
     async fn ai_runs_after_regex() {
-        let ai = Arc::new(UppercaseAi::new());
+        let ai = Arc::new(FakeAi::new());
         let p = Pipeline::regex_then_ai(ai.clone(), PipelineConfig::default());
-        let _ = p
-            .redact("hello world this is a long enough sentence")
+        let out = p
+            .redact("sk-proj-ABCDEFGHIJKLMNOPQRST was pasted by Alice beside hunter2 on the board")
             .await
             .unwrap();
-        // AI must have been invoked for an input that has no obvious
-        // regex match but is long enough to clear `ai_min_chars`.
         assert_eq!(ai.calls.load(Ordering::SeqCst), 1);
+        // The default policy hides secrets only, so the AI's secret is hidden
+        // next to the regex pass's, and the person it found stays readable.
+        assert_eq!(
+            out.redacted,
+            "[SECRET] was pasted by Alice beside [SECRET] on the board"
+        );
     }
 
     #[tokio::test]
     async fn cache_short_circuits_ai_on_repeat() {
-        let ai = Arc::new(UppercaseAi::new());
+        let ai = Arc::new(FakeAi::new());
         let p = Pipeline::regex_then_ai(ai.clone(), PipelineConfig::default());
         let text = "hello world this is a long enough sentence";
         let _ = p.redact(text).await.unwrap();
@@ -324,7 +337,7 @@ mod tests {
 
     #[tokio::test]
     async fn ai_skipped_when_input_short() {
-        let ai = Arc::new(UppercaseAi::new());
+        let ai = Arc::new(FakeAi::new());
         let cfg = PipelineConfig {
             ai_min_chars: 100,
             ..Default::default()
@@ -337,7 +350,7 @@ mod tests {
 
     #[tokio::test]
     async fn ai_skipped_when_regex_already_matched_lots() {
-        let ai = Arc::new(UppercaseAi::new());
+        let ai = Arc::new(FakeAi::new());
         let cfg = PipelineConfig {
             ai_skip_if_regex_spans: 2,
             ..Default::default()
