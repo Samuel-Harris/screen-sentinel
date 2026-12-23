@@ -17,8 +17,8 @@ ENRICHMENTS = {
     "/search": {
         "get": {
             "tag": "Search",
-            "summary": "Search screen and audio content",
-            "description": "Query captured screen text (OCR), audio transcriptions, and UI elements with filters for time range, app, window, content type, and more.",
+            "summary": "Search screen content",
+            "description": "Query captured screen text (accessibility-first with OCR fallback), UI elements and input events with filters for time range, app, window, content type, and more.",
         }
     },
     "/search/keyword": {
@@ -32,38 +32,7 @@ ENRICHMENTS = {
         "get": {
             "tag": "System",
             "summary": "Health check",
-            "description": "Returns system health status including audio/video pipeline state, device info, and version.",
-        }
-    },
-    "/audio/list": {
-        "get": {
-            "tag": "Audio",
-            "summary": "List audio devices",
-            "description": "Returns all available audio input and output devices.",
-        }
-    },
-    "/audio/start": {
-        "post": {
-            "tag": "Audio",
-            "summary": "Start audio recording",
-        }
-    },
-    "/audio/stop": {
-        "post": {
-            "tag": "Audio",
-            "summary": "Stop audio recording",
-        }
-    },
-    "/audio/device/start": {
-        "post": {
-            "tag": "Audio",
-            "summary": "Start recording a specific audio device",
-        }
-    },
-    "/audio/device/stop": {
-        "post": {
-            "tag": "Audio",
-            "summary": "Stop recording a specific audio device",
+            "description": "Returns system health status including capture pipeline state, monitor info, and version.",
         }
     },
     "/vision/list": {
@@ -150,121 +119,12 @@ ENRICHMENTS = {
         "post": {
             "tag": "Tags",
             "summary": "Add tags",
-            "description": "Add tags to a specific content item (frame or audio chunk).",
+            "description": "Add tags to a specific frame.",
         },
         "delete": {
             "tag": "Tags",
             "summary": "Remove tags",
             "description": "Remove tags from a specific content item.",
-        },
-    },
-    "/speakers/unnamed": {
-        "get": {
-            "tag": "Speakers",
-            "summary": "List unnamed speakers",
-            "description": "Returns speakers that haven't been identified/named yet.",
-        }
-    },
-    "/speakers/update": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Update speaker name",
-        }
-    },
-    "/speakers/search": {
-        "get": {
-            "tag": "Speakers",
-            "summary": "Search speakers",
-        }
-    },
-    "/speakers/delete": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Delete speaker",
-        }
-    },
-    "/speakers/hallucination": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Mark speaker as hallucination",
-            "description": "Flag a detected speaker as a false positive / hallucination.",
-        }
-    },
-    "/speakers/merge": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Merge speakers",
-            "description": "Merge two speaker identities into one.",
-        }
-    },
-    "/speakers/similar": {
-        "get": {
-            "tag": "Speakers",
-            "summary": "Find similar speakers",
-        }
-    },
-    "/speakers/reassign": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Reassign speaker",
-            "description": "Reassign audio segments from one speaker to another.",
-        }
-    },
-    "/speakers/undo-reassign": {
-        "post": {
-            "tag": "Speakers",
-            "summary": "Undo speaker reassignment",
-        }
-    },
-    "/meetings": {
-        "get": {
-            "tag": "Meetings",
-            "summary": "List meetings",
-            "description": "Returns detected and manually started meetings with transcriptions.",
-        }
-    },
-    "/meetings/status": {
-        "get": {
-            "tag": "Meetings",
-            "summary": "Get meeting detection status",
-        }
-    },
-    "/meetings/merge": {
-        "post": {
-            "tag": "Meetings",
-            "summary": "Merge meetings",
-        }
-    },
-    "/meetings/bulk-delete": {
-        "post": {
-            "tag": "Meetings",
-            "summary": "Bulk delete meetings",
-        }
-    },
-    "/meetings/start": {
-        "post": {
-            "tag": "Meetings",
-            "summary": "Start a manual meeting",
-        }
-    },
-    "/meetings/stop": {
-        "post": {
-            "tag": "Meetings",
-            "summary": "Stop a manual meeting",
-        }
-    },
-    "/meetings/{id}": {
-        "get": {
-            "tag": "Meetings",
-            "summary": "Get meeting by ID",
-        },
-        "delete": {
-            "tag": "Meetings",
-            "summary": "Delete meeting",
-        },
-        "put": {
-            "tag": "Meetings",
-            "summary": "Update meeting",
         },
     },
     "/memories": {
@@ -303,7 +163,7 @@ ENRICHMENTS = {
         "post": {
             "tag": "Database",
             "summary": "Add content to database",
-            "description": "Manually insert screen or audio content into the database.",
+            "description": "Manually insert screen content into the database.",
         }
     },
     "/experimental/frames/merge": {
@@ -379,22 +239,19 @@ ENRICHMENTS = {
         "post": {
             "tag": "Data Management",
             "summary": "Delete data in time range",
-            "description": "Permanently delete all captured data (frames, OCR, audio, etc.) within a time range.",
+            "description": "Permanently delete all captured data (frames, accessibility text, OCR fallback text, etc.) within a time range.",
         }
     },
 }
 
 # Tag display order and descriptions
 TAG_ORDER = [
-    ("Search", "Search through captured screen and audio content"),
+    ("Search", "Search through captured screen content"),
     ("Frames", "Access captured screenshots and their extracted text"),
     ("Elements", "Query captured UI accessibility tree data"),
-    ("Audio", "Manage audio recording devices"),
     ("Vision", "Manage screen capture monitors"),
-    ("Meetings", "Detected and manual meeting transcriptions"),
-    ("Speakers", "Speaker identification and management"),
     ("Memories", "AI-extracted knowledge from screen activity"),
-    ("Tags", "Tag content items for organization"),
+    ("Tags", "Tag frames for organization"),
     ("Activity", "Activity summaries and analytics"),
     ("Vault", "Encrypt/decrypt all data at rest"),
     ("Data Retention", "Auto-delete old data locally"),
@@ -415,7 +272,7 @@ def enrich(spec):
     # Add info description
     spec.setdefault("info", {})
     spec["info"]["description"] = (
-        "Screenpipe captures everything you see, say, and hear on your computer. "
+        "Screenpipe captures what you see and do on your computer. "
         "Use this API to search through captured content, manage recordings, "
         "and build AI-powered automations on top of your screen data.\n\n"
         "The server runs locally at `http://localhost:3030` by default."
@@ -463,17 +320,12 @@ def _auto_tag(path):
     """Guess a tag from the path prefix."""
     prefixes = {
         "/search": "Search",
-        "/audio": "Audio",
         "/vision": "Vision",
         "/frames": "Frames",
         "/elements": "Elements",
         "/tags": "Tags",
-        "/speakers": "Speakers",
-        "/meetings": "Meetings",
         "/memories": "Memories",
         "/vault": "Vault",
-        "/sync": "Cloud Sync",
-        "/archive": "Cloud Archive",
         "/retention": "Data Retention",
         "/data": "Data Management",
         "/health": "System",
@@ -488,23 +340,18 @@ def _auto_tag(path):
 
 def _auto_summary(operation_id, method, path):
     """Generate a human-readable summary from operationId or path."""
-    # Strip module prefixes like "routes_search_" or "sync_api_"
+    # Strip module prefixes like "routes_search_" or "retention_"
     name = operation_id
     for prefix in [
         "routes_search_",
-        "routes_audio_",
         "routes_frames_",
         "routes_health_",
         "routes_content_",
-        "routes_meetings_",
         "routes_memories_",
-        "routes_speakers_",
         "routes_elements_",
         "routes_data_",
         "routes_vault_",
         "routes_activity_summary_",
-        "sync_api_",
-        "archive_",
         "retention_",
     ]:
         if name.startswith(prefix):

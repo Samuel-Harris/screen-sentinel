@@ -121,7 +121,7 @@ for (const file of mdxFiles) {
 
 const openApi = read(openApiPath);
 const apiPathCount = (openApi.match(/^  \/[^:\n]+:/gm) ?? []).length;
-if (apiPathCount < 50) {
+if (apiPathCount < 28) {
   fail(`openapi.yaml route count looks too low: ${apiPathCount}`);
 }
 
