@@ -328,53 +328,6 @@ fn main() {
         build_shortcut_reminder();
     }
 
-    // rfdetr-mlx runs on MLX, which fails with "Failed to load the default
-    // metallib" when its pre-compiled Metal shaders are missing.
-    #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
-    {
-        // MLX looks for the file next to the binary, but Tauri bundles it into
-        // Contents/Resources/. release-app.yml copies it to Contents/MacOS/ and
-        // re-signs, because adding it at runtime would break the signature.
-        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-        let metallib = std::path::Path::new(&manifest_dir).join("mlx.metallib");
-        let min_size = 1_000_000; // real metallib is ~84MB
-
-        let needs_download = !metallib.exists()
-            || std::fs::metadata(&metallib).map(|m| m.len()).unwrap_or(0) < min_size;
-
-        if needs_download {
-            println!("cargo:warning=mlx-metallib: downloading from GitHub releases...");
-            let url = "https://github.com/screenpipe/screenpipe/releases/download/mlx-metallib-v0.2.0/mlx.metallib";
-            let status = std::process::Command::new("curl")
-                .args(["-L", "-f", "-o", metallib.to_str().unwrap(), url])
-                .status();
-            match status {
-                Ok(s) if s.success() => {
-                    let size = std::fs::metadata(&metallib).map(|m| m.len()).unwrap_or(0);
-                    println!("cargo:warning=mlx-metallib: downloaded ({} MB)", size / 1_000_000);
-                }
-                _ => println!("cargo:warning=mlx-metallib: download failed — parakeet-mlx will crash at runtime"),
-            }
-        } else {
-            let size = std::fs::metadata(&metallib).map(|m| m.len()).unwrap_or(0);
-            println!(
-                "cargo:warning=mlx-metallib: already present ({} MB)",
-                size / 1_000_000
-            );
-        }
-    }
-
-    // Ensure mlx.metallib exists so Tauri doesn't fail on the resource declaration.
-    // On non-aarch64-macOS builds, create an empty placeholder (it won't be used).
-    #[cfg(not(all(target_os = "macos", target_arch = "aarch64")))]
-    {
-        let manifest_dir = std::env::var("CARGO_MANIFEST_DIR").unwrap();
-        let metallib = std::path::Path::new(&manifest_dir).join("mlx.metallib");
-        if !metallib.exists() {
-            let _ = std::fs::write(&metallib, b"");
-        }
-    }
-
     // Windows MSVC: provide the GCC `__builtin_bswap{16,32,64}` intrinsics
     // as real functions. aws-lc-sys (pulled in by rustls 0.23) ships C
     // that calls them, but cl.exe doesn't recognize the names, so it
