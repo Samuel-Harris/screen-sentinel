@@ -179,7 +179,8 @@ export function DeeplinkHandler() {
 
     const setupDeepLink = async () => {
       const unsubscribeDeepLink = await onOpenUrl(async (urls) => {
-        console.log("received deep link urls:", urls);
+        // A login link carries the API key, so the URL stays out of the log.
+        console.log("received deep links:", urls.length);
         for (const url of urls) {
           await processDeepLinkUrl(url);
         }
@@ -197,7 +198,7 @@ export function DeeplinkHandler() {
       // Listen for deep-link URLs forwarded from single-instance handoff
       // (emitted by the /focus endpoint or the single-instance plugin callback)
       listen<string>("deep-link-received", async (event) => {
-        console.log("received deep-link-received event:", event.payload);
+        console.log("received deep-link-received event");
         await processDeepLinkUrl(event.payload);
       }),
 

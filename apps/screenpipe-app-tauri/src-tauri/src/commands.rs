@@ -751,7 +751,8 @@ pub async fn open_login_window(app_handle: tauri::AppHandle) -> Result<(), Strin
 
         builder = builder.on_navigation(move |url| {
             if url.scheme() == "screenpipe" {
-                info!("login window intercepted deep link: {}", url);
+                // The URL carries the API key, so it stays out of the log.
+                info!("login window intercepted deep link");
                 let _ = app_for_nav.emit("deep-link-received", url.to_string());
                 // Close the login window after a short delay to avoid
                 // closing before the event is delivered
