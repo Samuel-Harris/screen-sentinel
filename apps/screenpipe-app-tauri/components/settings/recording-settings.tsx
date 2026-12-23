@@ -565,10 +565,6 @@ export function RecordingSettings() {
     handleSettingsChange({ languages: updatedLanguages });
   };
 
-  const handlePiiRemovalChange = (checked: boolean) => {
-    handleSettingsChange({ usePiiRemoval: checked }, true);
-  };
-
   const handleChineseMirrorToggle = async (checked: boolean) => {
     handleSettingsChange({ useChineseMirror: checked }, true);
   };

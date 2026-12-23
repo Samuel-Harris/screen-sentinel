@@ -384,7 +384,7 @@ export function PrivacySection() {
   //
   //   usePiiRemoval            → hot-path regex (screenpipe-core)
   //   asyncPiiRedaction        → text reconciliation worker (screenpipe-redact)
-  //   asyncImagePiiRedaction   → image redactor worker (rfdetr_v8)
+  //   asyncImagePiiRedaction   → image redactor worker (rfdetr_v12)
   //
   // Smart implies Basic — there's no reason to disable the cheap
   // deterministic safety net while running the expensive ML pass, and

@@ -23,7 +23,6 @@ use tracing::{error, info};
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct LogEntry {
-    pipe_id: String,
     level: String,
     message: String,
     timestamp: String,

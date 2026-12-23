@@ -52,8 +52,7 @@
         { "url": "^https?://.*" },
         { "url": "^mailto:.*" },
         { "url": "^tel:.*" },
-        { "url": "^x-apple-reminderkit://.*" },
-        { "url": "^obsidian://.*" }
+        { "url": "^x-apple-reminderkit://.*" }
       ]
     },
     "core:window:default",
