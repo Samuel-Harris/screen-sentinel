@@ -30,10 +30,10 @@ pub struct RecordingConfig {
     /// overwrites the source columns with the redacted text. Off by
     /// default.
     pub async_pii_redaction: bool,
-    /// Async image PII redaction: runs rfdetr_v8 on each captured
+    /// Async image PII redaction: runs rfdetr_v12 on each captured
     /// frame and blacks out detected PII regions, atomically
     /// overwriting the source JPG. Off by default. First-run
-    /// downloads ~108 MB from huggingface.co/screenpipe/pii-image-redactor.
+    /// downloads ~54 MB from huggingface.co/screenpipe/pii-image-redactor.
     pub async_image_pii_redaction: bool,
     /// Which PII classes the AI redaction workers rewrite. Canonical
     /// snake_case `SpanLabel` names; defaults to `["secret"]`, with

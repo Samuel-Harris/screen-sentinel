@@ -1213,7 +1213,7 @@ asyncPiiRedaction?: boolean;
  * default — orthogonal to `async_pii_redaction` (text path),
  * independently togglable. Requires the `screenpipe-redact`
  * crate to be built with one of the `onnx-*` cargo features and
- * the `rfdetr_v8.onnx` model present at `~/.screenpipe/models/`.
+ * the `rfdetr_v12.onnx` model present at `~/.screenpipe/models/`.
  */
 asyncImagePiiRedaction?: boolean;
 /**

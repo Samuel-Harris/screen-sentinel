@@ -9,7 +9,7 @@
 //!    blocks, connection strings.
 //! 2. **Cache hit on the (text, regex_version) tuple** ends the call —
 //!    we only do regex pre-pass at most once per unique input.
-//! 3. **AI fallback** (ONNX / OPF) runs on inputs the regex pass
+//! 3. **AI fallback** (ONNX) runs on inputs the regex pass
 //!    didn't fully redact AND that are long enough to be worth the
 //!    inference. The AI redactor's input is the *post-regex* text,
 //!    so the regex placeholders survive into the final output.
@@ -113,7 +113,7 @@ impl Pipeline {
     }
 
     /// Regex-only pipeline with an explicit policy. Used as the
-    /// fallback when neither AI adapter loads but the user still
+    /// fallback when the ONNX model does not load but the user still
     /// selected classes the deterministic regex pass can catch
     /// (emails, phones, cards, connection strings, …) — without this
     /// those would silently stop being redacted.
@@ -143,13 +143,8 @@ impl Pipeline {
 #[async_trait]
 impl Redactor for Pipeline {
     fn name(&self) -> &str {
-        // Match on the inner AI adapter's reported name. The onnx adapter
-        // reports a versioned name (e.g. `v45_phase4_onnx`), so match on
-        // the `onnx` substring rather than an exact literal — otherwise a
-        // model bump silently downgrades this to `pipeline+ai`.
-        match self.ai.as_ref().map(|a| a.name()) {
+        match self.ai {
             None => "pipeline+regex",
-            Some(n) if n.contains("onnx") => "pipeline+onnx",
             Some(_) => "pipeline+ai",
         }
     }

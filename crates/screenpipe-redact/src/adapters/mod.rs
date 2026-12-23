@@ -11,12 +11,12 @@
 //!    strings, common API key shapes, private-key block markers).
 //!    Always present.
 //! 2. [`onnx`] (feature-gated) — local ONNX-runtime inference of the
-//!    fine-tuned `screenpipe-pii-redactor` text model. CoreML on Mac,
+//!    fine-tuned `v45_phase5_pruned` text model. CoreML on Mac,
 //!    DirectML on Windows.
 //!
 //! The text reconciliation worker composes 1+2 through
 //! [`Pipeline`](crate::Pipeline) — regex always first, AI only on
-//! residual text.
+//! residual text. When the model does not load, 1 runs alone.
 //!
 //! ### Image — implement [`crate::ImageRedactor`]
 //!
@@ -33,11 +33,7 @@
 pub mod national_id;
 pub mod regex;
 
-#[cfg(feature = "onnx-cpu")]
 pub mod onnx;
-
-#[cfg(feature = "opf-text")]
-pub mod opf;
 
 pub mod rfdetr;
 pub mod rfdetr_mlx;
