@@ -19,7 +19,6 @@ await test("health frame_status ok", () => assertHealthField("frame_status", "ok
 await test("health status acceptable", async () => {
   const health = await fetchJson(HEALTH_URL);
   const status = health.status;
-  // Accept "healthy" or "degraded" (audio may not be configured on all machines)
   if (status !== "healthy" && status !== "degraded") {
     throw new Error(`health.status: expected "healthy" or "degraded", got "${status}"`);
   }
@@ -28,14 +27,7 @@ await test("health status acceptable", async () => {
   }
 });
 
-await test("health has audio_status", async () => {
-  const health = await fetchJson(HEALTH_URL);
-  if (health.audio_status === undefined) throw new Error("no audio_status");
-});
-
 if (IS_MACOS) {
-  await test("health audio_status ok", () => assertHealthField("audio_status", "ok"));
-
   // macOS tray tests use AX-specific selectors
   await test("tray icon exists", () => assertExists("role:AXMenuBarItem AND name~:status"));
   await test("tray shows recording", () => assertExists("title:● recording"));
@@ -79,7 +71,6 @@ await test("health status_code is valid (S8)", async () => {
 await test("health has timestamp info (S8)", async () => {
   const health = await fetchJson(HEALTH_URL);
   const frameTs = health.last_frame_timestamp;
-  const audioTs = health.last_audio_timestamp;
 
   if (frameTs) {
     const age = (Date.now() - new Date(frameTs).getTime()) / 1000;
@@ -87,10 +78,6 @@ await test("health has timestamp info (S8)", async () => {
     if (age > 300) {
       console.log("  warning: last frame >5min ago");
     }
-  }
-  if (audioTs) {
-    const age = (Date.now() - new Date(audioTs).getTime()) / 1000;
-    console.log(`  last audio: ${Math.round(age)}s ago`);
   }
 });
 

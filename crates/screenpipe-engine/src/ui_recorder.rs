@@ -233,8 +233,7 @@ pub struct TreeWalkerSnapshot {
 }
 
 /// Global shared tree walker metrics — updated every 60s by the walker thread,
-/// readable from the health endpoint. Uses the same global-static pattern as
-/// `LAST_AUDIO_CAPTURE` in screenpipe-audio.
+/// readable from the health endpoint.
 static TREE_WALKER_METRICS: std::sync::LazyLock<std::sync::Mutex<TreeWalkerSnapshot>> =
     std::sync::LazyLock::new(|| std::sync::Mutex::new(TreeWalkerSnapshot::default()));
 

@@ -6,7 +6,7 @@
 //!
 //! Fired on every profile change in `screenpipe-engine`'s power manager.
 //! A subscriber in the engine forwards "downgrade" transitions (e.g.
-//! Saver -> AudioPaused, AudioPaused -> FullPause) to the Tauri app's
+//! Saver -> ScreenshotPaused, ScreenshotPaused -> FullPause) to the Tauri app's
 //! `/notify` endpoint so the user sees a desktop notification before
 //! capture quietly stops on low battery.
 

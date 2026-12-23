@@ -17,11 +17,6 @@ await test("GET /search (ocr)", async () => {
   if (!res.ok) throw new Error(`status ${res.status}`);
 });
 
-await test("GET /search (audio)", async () => {
-  const res = await fetch(`${BASE}/search?limit=1&content_type=audio`);
-  if (!res.ok) throw new Error(`status ${res.status}`);
-});
-
 await test("GET /search (query)", async () => {
   const res = await fetch(`${BASE}/search?limit=1&q=test`);
   if (!res.ok) throw new Error(`status ${res.status}`);
@@ -41,7 +36,7 @@ await test("search response structure", async () => {
 
 await test("health response structure", async () => {
   const data = await fetchJson(`${BASE}/health`);
-  for (const field of ["status", "status_code", "frame_status", "audio_status", "message"]) {
+  for (const field of ["status", "status_code", "frame_status", "message"]) {
     if (!(field in data)) throw new Error(`missing '${field}' field`);
   }
 });

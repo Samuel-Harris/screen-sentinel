@@ -41,7 +41,6 @@ const keyboardDbCaptureEnabled = seedFlags.includes("keyboard-db-capture");
 type HealthBody = {
   status?: string;
   frame_status?: string;
-  audio_status?: string;
   pipeline?: {
     frames_captured?: number;
     frames_db_written?: number;
@@ -820,18 +819,6 @@ describe("Windows core recording pipeline", function () {
     const health = await getHealth(cfg.port);
     expect(typeof health.frame_status).toBe("string");
     expect(typeof health.status).toBe("string");
-  });
-
-  it("reports audio/device health without crashing the capture-enabled app", async function () {
-    if (!canRun || !cfg) this.skip();
-
-    const health = await getHealth(cfg.port);
-    expect(typeof health.audio_status).toBe("string");
-    expect((health.audio_status ?? "").length).toBeGreaterThan(0);
-
-    const audioStatus = await fetchJson(apiUrl(cfg, "/audio/device/status"));
-    expect(audioStatus.status).toBeGreaterThan(0);
-    expect(audioStatus.status).toBeLessThan(500);
   });
 
   it("renders captured data in Timeline with frame timestamp metadata", async function () {

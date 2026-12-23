@@ -1,7 +1,7 @@
 {
   "name": "screenpipe-mcp",
   "version": "0.18.10",
-  "description": "MCP server for screenpipe - search your screen recordings and audio transcriptions",
+  "description": "MCP server for screenpipe - search your screen recordings",
   "main": "dist/index.js",
   "bin": {
     "screenpipe-mcp": "dist/cli.js",
@@ -24,8 +24,7 @@
     "claude",
     "ai",
     "screen-recording",
-    "ocr",
-    "audio-transcription"
+    "ocr"
   ],
   "author": "Screenpipe",
   "license": "MIT",

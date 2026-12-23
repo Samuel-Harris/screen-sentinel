@@ -658,7 +658,6 @@ fn load_snippets(query: &ActivitySummaryQuery, key_texts: &[KeyText]) -> Vec<Act
     }
 
     snippets.sort_by(|a, b| b.timestamp.cmp(&a.timestamp));
-    snippets.truncate(max_snippets as usize);
     snippets
 }
 

@@ -69,27 +69,6 @@ async fn test_add_tags_and_search() {
 
     assert_eq!(vision_response.status(), StatusCode::OK);
 
-    // Tags only apply to vision content
-    let audio_response = app
-        .clone()
-        .oneshot(
-            Request::builder()
-                .method("POST")
-                .uri("/tags/audio/1")
-                .header("Content-Type", "application/json")
-                .body(Body::from(
-                    serde_json::to_string(&json!({
-                        "tags": ["test", "audio"]
-                    }))
-                    .unwrap(),
-                ))
-                .unwrap(),
-        )
-        .await
-        .unwrap();
-
-    assert_eq!(audio_response.status(), StatusCode::BAD_REQUEST);
-
     // Test adding tags with invalid content type
     let invalid_response = app
         .clone()

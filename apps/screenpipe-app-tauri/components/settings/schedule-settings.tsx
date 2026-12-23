@@ -22,7 +22,7 @@ export interface ScheduleRule {
   dayOfWeek: number; // 0=Mon, 6=Sun
   startTime: string; // "HH:MM"
   endTime: string; // "HH:MM"
-  recordMode: string; // "all" | "audio_only" | "screen_only"
+  recordMode: string; // "all" | "screen_only"
 }
 
 interface ScheduleSettingsProps {
@@ -45,7 +45,6 @@ const HOUR_MARKERS = [0, 6, 12, 18, 24];
 
 const MODE_LABELS: Record<string, string> = {
   all: "All",
-  audio_only: "Audio",
   screen_only: "Screen",
 };
 
@@ -413,7 +412,6 @@ function RuleEditor({ rule, onUpdate, onRemove }: RuleEditorProps) {
         </SelectTrigger>
         <SelectContent>
           <SelectItem value="all">All</SelectItem>
-          <SelectItem value="audio_only">Audio only</SelectItem>
           <SelectItem value="screen_only">Screen only</SelectItem>
         </SelectContent>
       </Select>

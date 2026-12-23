@@ -545,7 +545,7 @@ fn on_did_wake(handle: &tokio::runtime::Handle) {
         );
 
         if !vision_healthy {
-            warn!("Recording degraded after wake: vision={}", vision_healthy);
+            warn!("Recording degraded after wake: vision unhealthy");
         }
     });
 }

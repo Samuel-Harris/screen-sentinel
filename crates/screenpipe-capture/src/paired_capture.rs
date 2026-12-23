@@ -75,7 +75,7 @@ pub struct CaptureContext<'a> {
     pub elements_ref_frame_id: Option<i64>,
     /// When true, skip screenshot acquisition and JPEG encode.
     /// The accessibility tree walk still runs — metadata row is still written.
-    /// Set by AudioPaused and FullPause power profiles.
+    /// Set by ScreenshotPaused and FullPause power profiles.
     pub screenshot_disabled: bool,
 }
 
@@ -116,7 +116,7 @@ pub async fn paired_capture(
 ) -> Result<PairedCaptureResult> {
     let start = Instant::now();
 
-    // Write JPEG snapshot to disk — skipped when screenshot_disabled (AudioPaused / FullPause).
+    // Write JPEG snapshot to disk — skipped when screenshot_disabled (ScreenshotPaused / FullPause).
     // The accessibility tree walk still runs so metadata rows keep timestamp,
     // app_name, window_name, and full_text for search/timeline queries.
     let snapshot_path_str = if ctx.screenshot_disabled {

@@ -4,7 +4,7 @@
 "use client";
 
 import React, { useEffect, useState, useCallback } from "react";
-import { Battery, BatteryCharging, BatteryLow, Zap, Leaf, Gauge, MicOff, PauseCircle } from "lucide-react";
+import { Battery, BatteryCharging, BatteryLow, Zap, Leaf, Gauge, CameraOff, PauseCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useSettings } from "@/lib/hooks/use-settings";
 import { localFetch } from "@/lib/api";
@@ -20,7 +20,7 @@ type ActiveProfile =
   | "performance"
   | "balanced"
   | "saver"
-  | "audio_paused"
+  | "screenshot_paused"
   | "full_pause";
 
 interface PowerStatus {
@@ -47,10 +47,10 @@ const PROFILE_INFO: Record<ActiveProfile, { label: string; description: string; 
     description: "Minimal capture, aggressive power saving",
     icon: Leaf,
   },
-  audio_paused: {
-    label: "Audio Paused",
-    description: "Battery ≤20% — vision continues, audio + Whisper off",
-    icon: MicOff,
+  screenshot_paused: {
+    label: "Screenshots Paused",
+    description: "Battery ≤20% — screenshots off, accessibility text still captured",
+    icon: CameraOff,
   },
   full_pause: {
     label: "Full Pause",

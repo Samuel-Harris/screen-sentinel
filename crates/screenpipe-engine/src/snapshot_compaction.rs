@@ -324,7 +324,7 @@ async fn compact_chunk(
     // Only update frames that were actually encoded into the video.
     // Use their real video position as offset_index (not array index).
     // Process in separate transactions per batch to avoid holding the write
-    // semaphore for too long, which starves audio/frame insertion and causes
+    // semaphore for too long, which starves frame insertion and causes
     // PoolTimedOut errors (data loss).
     for batch in encoded_frames.chunks(100) {
         let batch_vec: Vec<(i64, u32)> = batch.to_vec();

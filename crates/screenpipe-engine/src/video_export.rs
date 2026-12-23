@@ -178,14 +178,13 @@ pub async fn export_range_to_mp4(
     }
 
     // 5. Build the timeline, anchored at the first surviving frame.
-    let origin = surviving[0].1;
     let last_frame_ts = surviving[surviving.len() - 1].1;
-    let timeline_end = secs_since(origin, last_frame_ts) + 1.0;
+    let timeline_end = last_frame_ts + chrono::Duration::seconds(1);
 
-    // 6. Write the concat list with real per-frame durations. The last frame is extended to
-    //    `timeline_end`.
+    // 6. Write the concat list with real per-frame durations. The last frame has no successor,
+    //    so it is held until `timeline_end`.
     let concat_path = work.path().join("frames.txt");
-    let concat_body = build_concat_list(&surviving, origin, timeline_end)?;
+    let concat_body = build_concat_list(&surviving, timeline_end)?;
     tokio::fs::write(&concat_path, concat_body)
         .await
         .context("failed to write concat list")?;
@@ -210,7 +209,7 @@ pub async fn export_range_to_mp4(
     let summary = VideoExportSummary {
         output_path: output_path.to_string_lossy().to_string(),
         frame_count: surviving.len(),
-        duration_secs: timeline_end,
+        duration_secs: secs_since(surviving[0].1, timeline_end),
         file_size_bytes,
     };
     info!(
@@ -323,21 +322,18 @@ async fn extract_snapshot_frame(
 
 fn build_concat_list(
     surviving: &[(PathBuf, DateTime<Utc>)],
-    origin: DateTime<Utc>,
-    timeline_end: f64,
+    timeline_end: DateTime<Utc>,
 ) -> Result<String> {
     let n = surviving.len();
     let mut out = String::new();
     for i in 0..n {
         let (path, ts) = &surviving[i];
-        let start = secs_since(origin, *ts);
         let next = if i + 1 < n {
-            secs_since(origin, surviving[i + 1].1)
+            surviving[i + 1].1
         } else {
             timeline_end
         };
-        // Frame 0 is held from origin (start of timeline), not from its own timestamp.
-        let dur = if i == 0 { next } else { next - start }.max(MIN_FRAME_DURATION_SECS);
+        let dur = secs_since(*ts, next).max(MIN_FRAME_DURATION_SECS);
         out.push_str(&format!("file '{}'\n", escape_concat(path)));
         out.push_str(&format!("duration {dur:.6}\n"));
     }
@@ -457,9 +453,7 @@ mod tests {
     }
 
     #[test]
-    fn concat_list_holds_first_frame_from_origin() {
-        let origin = parse_ts("2026-05-28T18:00:00Z").unwrap();
-        // first frame 5s after origin (leading gap), then +2s, +3s
+    fn concat_list_holds_each_frame_until_the_next() {
         let f = vec![
             (
                 PathBuf::from("/tmp/a.png"),
@@ -474,26 +468,18 @@ mod tests {
                 parse_ts("2026-05-28T18:00:10Z").unwrap(),
             ),
         ];
-        let body = build_concat_list(&f, origin, 15.0).unwrap();
-        let durations: Vec<f64> = body
-            .lines()
-            .filter_map(|l| l.strip_prefix("duration ").map(|d| d.parse().unwrap()))
-            .collect();
-        // frame 0 held from origin → 7s (covers the 5s lead-in), then 3s, then tail to 15s = 5s
-        assert_eq!(durations.len(), 3);
-        assert!((durations[0] - 7.0).abs() < 1e-6, "{durations:?}");
-        assert!((durations[1] - 3.0).abs() < 1e-6, "{durations:?}");
-        assert!((durations[2] - 5.0).abs() < 1e-6, "{durations:?}");
-        // sum of durations == timeline length
-        let sum: f64 = durations.iter().sum();
-        assert!((sum - 15.0).abs() < 1e-6, "sum {sum}");
-        // last file repeated
-        assert_eq!(body.matches("/tmp/c.png").count(), 2);
+        let body = build_concat_list(&f, parse_ts("2026-05-28T18:00:11Z").unwrap()).unwrap();
+        assert_eq!(
+            body,
+            "file '/tmp/a.png'\nduration 2.000000\n\
+             file '/tmp/b.png'\nduration 3.000000\n\
+             file '/tmp/c.png'\nduration 1.000000\n\
+             file '/tmp/c.png'\n"
+        );
     }
 
     #[test]
     fn concat_list_clamps_zero_duration() {
-        let origin = parse_ts("2026-05-28T18:00:00Z").unwrap();
         // two frames with identical timestamps would yield a 0s middle duration
         let f = vec![
             (
@@ -505,7 +491,7 @@ mod tests {
                 parse_ts("2026-05-28T18:00:00Z").unwrap(),
             ),
         ];
-        let body = build_concat_list(&f, origin, 4.0).unwrap();
+        let body = build_concat_list(&f, parse_ts("2026-05-28T18:00:04Z").unwrap()).unwrap();
         let durations: Vec<f64> = body
             .lines()
             .filter_map(|l| l.strip_prefix("duration ").map(|d| d.parse().unwrap()))

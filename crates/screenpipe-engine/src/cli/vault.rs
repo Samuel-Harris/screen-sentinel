@@ -43,7 +43,7 @@ pub async fn handle_vault_command(command: &VaultCommand) -> anyhow::Result<()> 
         VaultCommand::Lock { port } => {
             // Locking encrypts db.sqlite (+ WAL/SHM) and every file under data/
             // in place. A running daemon still holds the DB pool open and keeps
-            // writing frames/audio, so encrypting underneath it silently drops
+            // writing frames, so encrypting underneath it silently drops
             // those writes and can corrupt in-flight media. Nothing here can stop
             // the daemon's capture loop and close its pool cleanly today, so
             // refuse to lock while a daemon is detected rather than risk the DB.

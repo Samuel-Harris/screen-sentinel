@@ -202,6 +202,9 @@ fn degraded_response() -> HealthCheckResponse {
     }
 }
 
+const VISION_UNHEALTHY_INSTRUCTIONS: &str =
+    "Vision system is not working properly. Check if screen recording permissions are enabled.\n";
+
 async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
     // Read last-write timestamps from in-memory atomics instead of querying DB.
     // These are updated on every DB write by the vision pipeline.
@@ -358,13 +361,6 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
                 200,
             )
         } else {
-            let mut unhealthy_systems = Vec::new();
-            if frame_status != "ok" && frame_status != "disabled" {
-                unhealthy_systems.push("vision");
-            }
-            if vision_degraded && !unhealthy_systems.contains(&"vision") {
-                unhealthy_systems.push("vision");
-            }
             let mut detail_parts = Vec::new();
             if vision_degraded {
                 if vision_snap.frame_drop_rate > 0.5 {
@@ -386,20 +382,18 @@ async fn health_check_inner(state: &Arc<AppState>) -> HealthCheckResponse {
                 ));
                 }
             }
-            let systems_str = unhealthy_systems.join(", ");
             let msg = if detail_parts.is_empty() {
-                format!("some systems are not healthy: {}", systems_str)
+                "some systems are not healthy: vision".to_string()
             } else {
                 format!(
-                    "some systems are not healthy: {} ({})",
-                    systems_str,
+                    "some systems are not healthy: vision ({})",
                     detail_parts.join(", ")
                 )
             };
             (
                 "degraded",
                 msg,
-                Some(get_verbose_instructions(&unhealthy_systems)),
+                Some(VISION_UNHEALTHY_INSTRUCTIONS.to_string()),
                 503,
             )
         };
@@ -494,21 +488,6 @@ pub(crate) async fn vision_metrics_handler(
     State(state): State<Arc<AppState>>,
 ) -> JsonResponse<screenpipe_screen::MetricsSnapshot> {
     JsonResponse(state.vision_metrics.snapshot())
-}
-
-pub(crate) fn get_verbose_instructions(unhealthy_systems: &[&str]) -> String {
-    let mut instructions = String::new();
-
-    if unhealthy_systems.contains(&"vision") {
-        instructions.push_str("Vision system is not working properly. Check if screen recording permissions are enabled.\n");
-    }
-
-    if instructions.is_empty() {
-        instructions =
-            "If you're experiencing issues, please try contacting us on Discord.".to_string();
-    }
-
-    instructions
 }
 
 #[oasgen]

@@ -29,16 +29,6 @@ await test("COM: vision thread active", async () => {
   }
 });
 
-await test("COM: audio thread not crashing", async () => {
-  const health = await fetchJson(HEALTH_URL);
-  // audio can be "ok", "not_started", or "error" — but NOT a COM-related crash
-  // If there's a COM conflict, the whole process usually crashes
-  if (!health.audio_status) {
-    throw new Error("audio_status field missing — possible crash");
-  }
-  console.log(`  audio_status: ${health.audio_status}`);
-});
-
 await test("COM: concurrent health checks don't deadlock", async () => {
   // COM STA threading issues can cause deadlocks on concurrent calls
   const start = Date.now();
@@ -214,26 +204,6 @@ await test("capture works at detected resolution (S5.4-5)", async () => {
     throw new Error("no OCR results at detected resolution");
   }
   console.log(`  OCR producing results at resolution(s): ${resolutions.join(", ")}`);
-});
-
-// ── S4.5: No audio device behavior ──────────────────────────────────────
-
-await test("handles audio device state gracefully (S4.5)", async () => {
-  const health = await fetchJson(HEALTH_URL);
-  const audioStatus = health.audio_status;
-
-  // When no audio device: should be "not_started" or similar, NOT crash
-  if (!audioStatus) {
-    throw new Error("audio_status field missing entirely");
-  }
-
-  console.log(`  audio_status: ${audioStatus}`);
-
-  // App should still be running even if no audio
-  const health2 = await fetchJson(HEALTH_URL);
-  if (health2.frame_status !== "ok") {
-    throw new Error("frame capture broken despite audio issue");
-  }
 });
 
 // ── S3.6: Monitor detection via health ──────────────────────────────────

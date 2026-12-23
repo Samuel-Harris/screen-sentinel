@@ -17,7 +17,7 @@ pub struct ScheduleRule {
     pub start_time: String,
     /// End time in "HH:MM" (24h format, local time)
     pub end_time: String,
-    /// What to record: "all", "audio_only", "screen_only"
+    /// What to record: "all", "screen_only"
     pub record_mode: String,
 }
 

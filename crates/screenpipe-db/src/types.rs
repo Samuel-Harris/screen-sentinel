@@ -126,7 +126,7 @@ pub struct OCRResult {
 
 /// Content type for search queries.
 ///
-/// - `all` - OCR + Accessibility + Input + Memory
+/// - `all` - OCR + Accessibility. Input and Memory must be requested by name.
 /// - `ocr` - Screen text from screenshots
 /// - `input` - User actions (clicks, keystrokes, clipboard)
 /// - `accessibility` - Accessibility tree text

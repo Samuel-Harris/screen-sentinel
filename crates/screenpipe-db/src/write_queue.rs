@@ -106,9 +106,6 @@ pub(crate) enum WriteOp {
         time_start: String,
         time_end: String,
     },
-    InsertUiEvent {
-        event: UiEventWrite,
-    },
     InsertUiEventsBatch {
         events: Vec<UiEventWrite>,
     },
@@ -782,11 +779,6 @@ async fn execute_single_write(
                 .execute(&mut **conn)
                 .await?;
             Ok(WriteResult::Unit)
-        }
-
-        WriteOp::InsertUiEvent { event } => {
-            let id = insert_ui_event_row(conn, event).await?;
-            Ok(WriteResult::Id(id))
         }
 
         WriteOp::InsertUiEventsBatch { events } => {

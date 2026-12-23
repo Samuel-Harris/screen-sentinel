@@ -2714,26 +2714,6 @@ impl DatabaseManager {
             }
         }
 
-        if content_type == ContentType::All {
-            // OCR and Accessibility both query frames_fts, so count frames once.
-            return Box::pin(self.count_search_results_with_tags(
-                query,
-                ContentType::OCR,
-                start_time,
-                end_time,
-                app_name,
-                window_name,
-                min_length,
-                max_length,
-                frame_name,
-                browser_url,
-                focused,
-                None,
-                tags,
-            ))
-            .await;
-        }
-
         // Build unified FTS query for frames_fts
         let mut fts_parts = Vec::new();
 
@@ -2768,7 +2748,9 @@ impl DatabaseManager {
         let has_fts = !fts_query.trim().is_empty();
 
         let sql = match content_type {
-            ContentType::OCR | ContentType::Accessibility => format!(
+            // OCR and Accessibility rows are both frames, so `All` counts frames once
+            // instead of adding two overlapping totals.
+            ContentType::All | ContentType::OCR | ContentType::Accessibility => format!(
                 r#"SELECT COUNT(DISTINCT frames.id)
                    FROM frames
                    {fts_join}
@@ -2870,29 +2852,23 @@ impl DatabaseManager {
                 let count: i64 = qb.fetch_one(&self.pool).await?;
                 return Ok(count as usize);
             }
-            _ => return Ok(0),
         };
 
         // Serialized tag filter. An empty array short-circuits the SQL guards,
         // so no-tag callers behave exactly as before.
         let tags_json = serde_json::to_string(tags).unwrap_or_else(|_| "[]".to_string());
 
-        let count: i64 = match content_type {
-            ContentType::OCR | ContentType::Accessibility => {
-                sqlx::query_scalar(&sql)
-                    .bind(if has_fts { fts_query } else { "*".to_owned() })
-                    .bind(start_time)
-                    .bind(end_time)
-                    .bind(min_length.map(|l| l as i64))
-                    .bind(max_length.map(|l| l as i64))
-                    .bind(frame_name)
-                    .bind(focused)
-                    .bind(&tags_json)
-                    .fetch_one(&self.pool)
-                    .await?
-            }
-            _ => return Ok(0),
-        };
+        let count: i64 = sqlx::query_scalar(&sql)
+            .bind(if has_fts { fts_query } else { "*".to_owned() })
+            .bind(start_time)
+            .bind(end_time)
+            .bind(min_length.map(|l| l as i64))
+            .bind(max_length.map(|l| l as i64))
+            .bind(frame_name)
+            .bind(focused)
+            .bind(&tags_json)
+            .fetch_one(&self.pool)
+            .await?;
 
         Ok(count as usize)
     }
@@ -3521,7 +3497,7 @@ impl DatabaseManager {
         let start_str = start.to_rfc3339();
         let end_str = end.to_rfc3339();
 
-        // 1. Collect video file paths for chunks that become fully orphaned.
+        // Collect video file paths for chunks that become fully orphaned.
         // Only include files that have been uploaded to cloud (cloud_blob_id IS NOT NULL)
         // or files not managed by archive (no cloud tracking needed for non-archive deletes).
         // NOTE: filter out NULL video_chunk_id in the NOT IN subquery — SQL `x NOT IN
@@ -3553,7 +3529,6 @@ impl DatabaseManager {
         .fetch_all(&mut **tx.conn())
         .await?;
 
-        // 3. Delete ocr_text (ocr_text_fts was dropped by migration)
         let ocr_result = sqlx::query(
             "DELETE FROM ocr_text WHERE frame_id IN (SELECT id FROM frames WHERE timestamp BETWEEN ?1 AND ?2)",
         )
@@ -3563,7 +3538,7 @@ impl DatabaseManager {
         .await?;
         let ocr_deleted = ocr_result.rows_affected();
 
-        // 4b. Migrate elements from anchor frames being deleted that are referenced
+        // Migrate elements from anchor frames being deleted that are referenced
         // by frames outside the delete range. For each such anchor, move its elements
         // to the first referencing frame and update all references.
         let anchor_ids: Vec<i64> = sqlx::query_scalar(
@@ -3617,7 +3592,7 @@ impl DatabaseManager {
             }
         }
 
-        // 4c. Delete elements belonging to frames in the delete range (no CASCADE on FK)
+        // The elements foreign key has no CASCADE, so these must go before the frames.
         sqlx::query(
             "DELETE FROM elements WHERE frame_id IN (SELECT id FROM frames WHERE timestamp BETWEEN ?1 AND ?2)",
         )
@@ -3626,7 +3601,7 @@ impl DatabaseManager {
         .execute(&mut **tx.conn())
         .await?;
 
-        // 5. Delete frames — triggers frames_fts delete; vision_tags CASCADE'd automatically
+        // A trigger clears frames_fts, and vision_tags cascades.
         let frames_result = sqlx::query("DELETE FROM frames WHERE timestamp BETWEEN ?1 AND ?2")
             .bind(&start_str)
             .bind(&end_str)
@@ -3634,7 +3609,6 @@ impl DatabaseManager {
             .await?;
         let frames_deleted = frames_result.rows_affected();
 
-        // 6. Delete orphaned video_chunks (no frames reference them anymore)
         let video_chunks_result = sqlx::query(
             "DELETE FROM video_chunks WHERE id NOT IN (SELECT DISTINCT video_chunk_id FROM frames)",
         )
@@ -3642,10 +3616,10 @@ impl DatabaseManager {
         .await?;
         let video_chunks_deleted = video_chunks_result.rows_affected();
 
-        // 9. accessibility table was dropped by migration 20260312000000
+        // There is no accessibility table, but the result still carries a count for it.
         let accessibility_deleted: u64 = 0;
 
-        // 10. Delete ui_events — triggers ui_events_fts delete
+        // A trigger clears ui_events_fts.
         let ui_events_result =
             sqlx::query("DELETE FROM ui_events WHERE timestamp BETWEEN ?1 AND ?2")
                 .bind(&start_str)
@@ -3654,7 +3628,7 @@ impl DatabaseManager {
                 .await?;
         let ui_events_deleted = ui_events_result.rows_affected();
 
-        // 11. Commit — if this fails, no files are touched (auto-rollback)
+        // If this fails, no files are touched (auto-rollback)
         tx.commit().await.map_err(|e| {
             error!("failed to commit delete_time_range transaction: {}", e);
             e
@@ -5109,21 +5083,6 @@ LIMIT ? OFFSET ?
     // ============================================================================
     // UI Events (Input Capture Modality)
     // ============================================================================
-
-    /// Insert a UI event via the write coalescing queue.
-    pub async fn insert_ui_event(&self, event: &InsertUiEvent) -> Result<i64, sqlx::Error> {
-        use crate::write_queue::{WriteOp, WriteResult};
-        let result = self
-            .write_queue
-            .submit(WriteOp::InsertUiEvent {
-                event: Self::ui_event_write(event),
-            })
-            .await?;
-        match result {
-            WriteResult::Id(id) => Ok(id),
-            _ => unreachable!(),
-        }
-    }
 
     /// Insert multiple UI events via the write coalescing queue. Returns
     /// one row id per inserted event, in the same order as `events`. The

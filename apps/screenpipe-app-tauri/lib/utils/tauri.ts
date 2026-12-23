@@ -2347,7 +2347,7 @@ startTime: string;
  */
 endTime: string;
 /**
- * What to record: "all", "audio_only", "screen_only"
+ * What to record: "all", "screen_only"
  */
 recordMode: string }
 export type SchedulerStatus = { running: boolean; last_sync: string | null; last_error: string | null }

@@ -243,20 +243,14 @@ pub(crate) async fn get_tags_batch(
 
 #[derive(OaSchema, Deserialize)]
 pub struct AddContentRequest {
-    pub device_name: String,     // Moved device_name to the top level
-    pub content: AddContentData, // The actual content (either Frame or Transcription)
+    pub device_name: String,
+    pub content: AddContentData,
 }
 
 #[derive(OaSchema, Deserialize)]
 pub struct AddContentData {
     pub content_type: String,
-    pub data: ContentData,
-}
-
-#[derive(OaSchema, Deserialize)]
-#[serde(untagged)]
-pub enum ContentData {
-    Frames(Vec<FrameContent>),
+    pub data: Vec<FrameContent>,
 }
 
 #[derive(OaSchema, Deserialize)]
@@ -362,7 +356,7 @@ pub(crate) async fn add_to_database(
 
     match payload.content.content_type.as_str() {
         "frames" => {
-            let ContentData::Frames(frames) = &payload.content.data;
+            let frames = &payload.content.data;
             if !frames.is_empty() {
                 let output_dir = state.screenpipe_dir.join("data");
                 let time = Utc::now();

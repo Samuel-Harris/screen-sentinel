@@ -57,32 +57,6 @@ fn is_within_schedule(rules: &[ScheduleRule], now: &chrono::DateTime<chrono::Loc
         .any(|r| current_time >= r.start_time && current_time < r.end_time)
 }
 
-/// Returns the `record_mode` of the currently active schedule rule, if any.
-pub fn current_record_mode(rules: &[ScheduleRule]) -> Option<String> {
-    use chrono::Weekday::*;
-
-    let now = chrono::Local::now();
-    let day_of_week: u8 = match now.weekday() {
-        Mon => 0,
-        Tue => 1,
-        Wed => 2,
-        Thu => 3,
-        Fri => 4,
-        Sat => 5,
-        Sun => 6,
-    };
-    let current_time = now.format("%H:%M").to_string();
-
-    rules
-        .iter()
-        .find(|r| {
-            r.day_of_week == day_of_week
-                && current_time >= r.start_time
-                && current_time < r.end_time
-        })
-        .map(|r| r.record_mode.clone())
-}
-
 /// Start the schedule monitor background task.
 ///
 /// Checks every 30 seconds whether the current local time falls within the
