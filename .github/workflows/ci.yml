@@ -10,6 +10,7 @@ on:
       - '**.rs'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
+      - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
@@ -21,6 +22,7 @@ on:
       - '**.rs'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
+      - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
@@ -70,8 +72,6 @@ jobs:
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -110,16 +110,9 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Rust
-        run: |
-          Invoke-WebRequest https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-gnu/rustup-init.exe -OutFile rustup-init.exe
-          .\rustup-init.exe -y
-
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -283,8 +276,6 @@ jobs:
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -297,12 +288,10 @@ jobs:
 
           cargo_output="$(cargo --version 2>&1 || true)"
           if [[ "$cargo_output" == *"rustup-init"* || "$cargo_output" != cargo* ]]; then
-            curl --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            curl --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
             . "$HOME/.cargo/env"
           fi
 
-          rustup default stable
-          rustup override set stable
           cargo --version
           rustc --version
 

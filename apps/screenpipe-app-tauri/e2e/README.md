@@ -55,7 +55,7 @@ The E2E launcher also moves the app-local focus/notification server to
 ### Prerequisites
 
 - **Bun** ≥ 1.3.10 — `winget install oven-sh.bun` or from [bun.sh](https://bun.sh)
-- **Rust** stable (x86_64-pc-windows-msvc) — `rustup target add x86_64-pc-windows-msvc`
+- **Rust** — install [rustup](https://rustup.rs). It reads the version and the Windows target from `rust-toolchain.toml`
 - **MSVC build tools** — Visual Studio 2022 Build Tools with C++ workload
 - **ONNX Runtime** — the pre_build script downloads this automatically during `bun tauri build`
 

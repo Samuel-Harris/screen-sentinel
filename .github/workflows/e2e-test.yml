@@ -49,8 +49,6 @@ jobs:
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: x86_64-pc-windows-msvc
         cache-bin: false
@@ -308,8 +306,6 @@ jobs:
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: x86_64-unknown-linux-gnu
         cache-bin: false
@@ -419,8 +415,6 @@ jobs:
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: aarch64-apple-darwin
         cache-bin: false

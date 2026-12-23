@@ -5,7 +5,9 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-22.04
 USER vscode
 
 # Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+COPY rust-toolchain.toml /tmp/
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+    sh -s -- -y --default-toolchain "$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)"
 
 # Update package lists and install dependencies
 RUN sudo apt-get update && sudo apt-get install -y \

@@ -1,5 +1,6 @@
 # Linux desktop with AT-SPI2 for testing screenpipe accessibility
 # Access via browser at http://localhost:6080
+# Build from the repository root: docker build -f docker/linux-test/Dockerfile .
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -28,8 +29,9 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Rust
+COPY rust-toolchain.toml /tmp/
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --default-toolchain stable
+    sh -s -- -y --default-toolchain "$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)"
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # VNC setup - no password for local testing
