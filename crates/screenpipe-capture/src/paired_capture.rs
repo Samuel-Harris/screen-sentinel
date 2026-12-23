@@ -182,7 +182,10 @@ pub async fn paired_capture(
             // Strip editor gutter noise (see strip_gutter_noise doc). Applied to
             // the flat text but NOT to text_json — the JSON carries per-box OCR
             // coordinates which downstream overlay/highlight UIs need intact.
-            Ok((text, json, engine)) => (strip_gutter_noise(&text), json, format!("{engine:?}")),
+            Ok((text, json, engine)) => {
+                let engine = screenpipe_db::OcrEngine::from(engine).to_string();
+                (strip_gutter_noise(&text), json, engine)
+            }
             Err(e) if e.is::<screenpipe_screen::NoOcrEngine>() => return Err(e),
             Err(e) => {
                 warn!("OCR failed, storing the frame without OCR text: {e}");

@@ -53,7 +53,7 @@ mod tests {
             frame_id,
             "Hello from event-driven capture",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -130,7 +130,7 @@ mod tests {
                 frame_id,
                 &format!("pagination test item {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -240,7 +240,7 @@ mod tests {
                 frame_id,
                 &format!("allbug ocr content number {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -326,7 +326,7 @@ mod tests {
                 frame_id,
                 &format!("pagebug screen text item {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();

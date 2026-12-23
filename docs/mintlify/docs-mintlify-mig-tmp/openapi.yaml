@@ -2278,7 +2278,6 @@ components:
         - Client
       - type: string
         enum:
-        - Tesseract
         - WindowsNative
         - AppleNative
     Order:

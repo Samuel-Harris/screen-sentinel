@@ -75,7 +75,7 @@ mod timeline_performance_tests {
                 i, i % 100, i % 50, i % 20, i % 100, "x".repeat(500)
             );
 
-            db.insert_ocr_text(frame_id, &ocr_text, "", Arc::new(OcrEngine::Tesseract))
+            db.insert_ocr_text(frame_id, &ocr_text, "", Arc::new(OcrEngine::AppleNative))
                 .await
                 .unwrap();
         }

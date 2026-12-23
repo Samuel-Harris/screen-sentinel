@@ -324,7 +324,6 @@ pub struct VideoMetadata {
 
 #[derive(OaSchema, Clone, Debug, Serialize, Deserialize)]
 pub enum OcrEngine {
-    Tesseract,
     WindowsNative,
     AppleNative,
     /// Text that an API client read itself, with the engine name it gave.
@@ -335,7 +334,6 @@ pub enum OcrEngine {
 impl std::fmt::Display for OcrEngine {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(match self {
-            Self::Tesseract => "Tesseract",
             Self::WindowsNative => "WindowsNative",
             Self::AppleNative => "AppleNative",
             Self::Client(name) => name,

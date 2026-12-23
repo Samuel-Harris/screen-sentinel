@@ -55,7 +55,7 @@ mod tests {
             frame_id,
             "meeting notes",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -115,9 +115,14 @@ mod tests {
             .await
             .unwrap();
 
-        db.insert_ocr_text(frame_id, "example page", "", Arc::new(OcrEngine::Tesseract))
-            .await
-            .unwrap();
+        db.insert_ocr_text(
+            frame_id,
+            "example page",
+            "",
+            Arc::new(OcrEngine::AppleNative),
+        )
+        .await
+        .unwrap();
 
         let results = db
             .search(
@@ -173,7 +178,7 @@ mod tests {
             .await
             .unwrap();
 
-        db.insert_ocr_text(frame_id, "rust code", "", Arc::new(OcrEngine::Tesseract))
+        db.insert_ocr_text(frame_id, "rust code", "", Arc::new(OcrEngine::AppleNative))
             .await
             .unwrap();
 
@@ -235,7 +240,7 @@ mod tests {
             frame_id,
             "meeting notes",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -292,7 +297,7 @@ mod tests {
             frame_id,
             "meeting notes",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -428,7 +433,7 @@ mod tests {
             .await
             .unwrap();
 
-        db.insert_ocr_text(frame_id, "hello zoom", "", Arc::new(OcrEngine::Tesseract))
+        db.insert_ocr_text(frame_id, "hello zoom", "", Arc::new(OcrEngine::AppleNative))
             .await
             .unwrap();
 
@@ -510,7 +515,7 @@ mod tests {
             frame_id,
             "Visit zoom.us for the meeting",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -578,7 +583,7 @@ mod tests {
                 .await
                 .unwrap();
 
-            db.insert_ocr_text(frame_id, "test text", "", Arc::new(OcrEngine::Tesseract))
+            db.insert_ocr_text(frame_id, "test text", "", Arc::new(OcrEngine::AppleNative))
                 .await
                 .unwrap();
 

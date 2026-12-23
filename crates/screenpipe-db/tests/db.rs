@@ -144,7 +144,7 @@ mod tests {
             frame_id,
             "Hello, world!",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -193,7 +193,7 @@ mod tests {
                 .insert_frame("test_device", None, None, Some(app), Some(""), false, None)
                 .await
                 .unwrap();
-            db.insert_ocr_text(id, text, "", Arc::new(OcrEngine::Tesseract))
+            db.insert_ocr_text(id, text, "", Arc::new(OcrEngine::AppleNative))
                 .await
                 .unwrap();
             id
@@ -480,7 +480,7 @@ mod tests {
             frame_id,
             "Hello from OCR",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -568,7 +568,7 @@ mod tests {
             frame_id1,
             "Hello from OCR 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -598,7 +598,7 @@ mod tests {
             frame_id2,
             "Hello from OCR 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -758,7 +758,7 @@ mod tests {
             frame_id1,
             "Hello from OCR 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -786,7 +786,7 @@ mod tests {
             frame_id2,
             "Hello from OCR 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -866,7 +866,7 @@ mod tests {
             frame_id1,
             "Hello from frame 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -888,7 +888,7 @@ mod tests {
             frame_id2,
             "Hello from frame 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -1024,7 +1024,7 @@ mod tests {
             frame_id,
             "Hello from OCR",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();

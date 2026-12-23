@@ -80,7 +80,7 @@ mod tests {
             frame_id,
             "A user can find the local api sentinel exactmatch from visible OCR text",
             "[]",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -211,7 +211,7 @@ mod tests {
             frame_id1,
             "This is a test OCR text", // 21 chars
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -219,7 +219,7 @@ mod tests {
             frame_id2,
             "Another OCR text for testing that should be longer than thirty characters", // >30 chars
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -377,7 +377,7 @@ mod tests {
             frame_id1,
             "old ocr text",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -503,7 +503,7 @@ mod tests {
             old_frame_id,
             "old task: write documentation",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -512,7 +512,7 @@ mod tests {
             recent_frame_id,
             "current task: fix bug #123",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();

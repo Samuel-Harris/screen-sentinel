@@ -343,7 +343,7 @@ async fn insert_test_data(db: &Arc<DatabaseManager>) {
         frame_id,
         "Test OCR text",
         "{'text': 'Test OCR text', 'confidence': 0.9}",
-        Arc::new(OcrEngine::Tesseract),
+        Arc::new(OcrEngine::AppleNative),
     )
     .await
     .unwrap();
