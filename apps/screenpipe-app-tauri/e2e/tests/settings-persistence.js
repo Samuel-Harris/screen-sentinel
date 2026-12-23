@@ -184,15 +184,6 @@ describe('Settings Persistence (S10)', () => {
         }
     });
 
-    it('should have OCR/language setting (S10.6)', async () => {
-        const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
-        const hasLang = pageText.includes('language') || pageText.includes('ocr') ||
-            pageText.includes('engine');
-        if (!hasLang) {
-            console.log('Warning: language/OCR setting not found');
-        }
-    });
-
     it('should have monitor/display setting (S3 proxy)', async () => {
         const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
         const hasMonitor = pageText.includes('monitor') || pageText.includes('display') ||

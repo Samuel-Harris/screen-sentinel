@@ -21,6 +21,7 @@ RUN apt-get update && apt-get install -y \
     libavutil-dev libswresample-dev libavdevice-dev \
     libxdo-dev libdbus-1-dev libxcb1-dev libxcb-randr0-dev \
     libx11-dev libxi-dev libxtst-dev libclang-dev \
+    libpipewire-0.3-dev libgbm-dev libwayland-dev libegl-dev \
     # For clipboard/input testing
     xclip xsel xdotool \
     # Misc

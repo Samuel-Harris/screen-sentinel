@@ -291,7 +291,7 @@ jobs:
           webkit2gtk-driver librsvg2-dev \
           patchelf x11-utils x11-apps xdotool openbox xterm \
           fonts-liberation imagemagick fonts-dejavu libpipewire-0.3-dev \
-          libgbm-dev libwayland-dev libegl-dev mold
+          libgbm-dev libwayland-dev libegl-dev libxcb1-dev libdbus-1-dev mold
 
     - name: Verify GNOME settings schemas
       run: |

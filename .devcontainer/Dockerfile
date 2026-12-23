@@ -30,6 +30,12 @@ RUN sudo apt-get update && sudo apt-get install -y \
     libxi-dev \
     libsoup-3.0-0 \
     libgl1-mesa-dev \
+    libpipewire-0.3-dev \
+    libgbm-dev \
+    libegl-dev \
+    libwayland-dev \
+    libxcb1-dev \
+    libdbus-1-dev \
     curl \
     desktop-file-utils \
     dbus-x11 \

@@ -37,8 +37,8 @@ tempfile = "3"
 image = "0.25"
 
 [[example]]
-name = "v45_phase3_smoke"
-path = "examples/v45_phase3_smoke.rs"
+name = "onnx_text_smoke"
+path = "examples/onnx_text_smoke.rs"
 required-features = ["onnx-cpu"]
 
 # Optional model adapters. Off by default so the crate builds without
