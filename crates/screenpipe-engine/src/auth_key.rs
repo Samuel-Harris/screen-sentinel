@@ -5,10 +5,14 @@
 //! Single source of truth for resolving the local HTTP server's API auth key.
 //!
 //! Every component that needs the key — the running server, the Tauri app,
-//! the `screenpipe` CLI, `screenpipe auth token`, the MCP bridge — must go
-//! through this module. Two previous divergent implementations (one in the
-//! CLI path, one in the Tauri app) caused the app to mint a fresh UUID on
-//! every `to_recording_config` call, drifting the in-memory key away from
+//! the `screenpipe` CLI, `screenpipe auth token` — must go through this
+//! module. The MCP server cannot: it runs in Node and reads the env vars, then
+//! the plaintext `db.sqlite` row, so keep that row's format in step with
+//! `packages/screenpipe-mcp/src/index.ts`.
+//!
+//! Two previous divergent implementations (one in the CLI path, one in the
+//! Tauri app) caused the app to mint a fresh UUID on every
+//! `to_recording_config` call, drifting the in-memory key away from
 //! `db.sqlite` and breaking every cross-process reader with HTTP 403.
 
 use anyhow::Result;
