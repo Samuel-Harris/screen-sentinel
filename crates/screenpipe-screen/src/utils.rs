@@ -62,34 +62,10 @@ impl OcrEngine {
     }
 }
 
-impl std::str::FromStr for OcrEngine {
-    type Err = NoOcrEngine;
-
-    /// Resolves the saved `ocrEngine` setting. Each platform has at most one
-    /// engine, and a saved file can name one that this platform or version
-    /// does not have, such as "tesseract", so the name does not decide.
-    fn from_str(_name: &str) -> Result<Self, Self::Err> {
-        Self::platform_default()
-    }
-}
-
 #[cfg(test)]
 #[allow(clippy::items_after_test_module)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn every_saved_engine_name_resolves_to_the_platform_engine() {
-        for name in ["tesseract", "apple-native", "windows-native", "default", ""] {
-            let engine = name.parse::<OcrEngine>();
-            let is_platform_engine = match std::env::consts::OS {
-                "macos" => matches!(engine, Ok(OcrEngine::AppleNative)),
-                "windows" => matches!(engine, Ok(OcrEngine::WindowsNative)),
-                _ => engine.is_err(),
-            };
-            assert!(is_platform_engine, "{name:?} resolved to {engine:?}");
-        }
-    }
 
     #[test]
     fn linux_has_no_ocr_engine_and_says_so() {

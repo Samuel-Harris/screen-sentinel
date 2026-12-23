@@ -600,8 +600,6 @@ pub struct SettingsStore {
 
     #[serde(rename = "devMode")]
     pub dev_mode: bool,
-    #[serde(rename = "ocrEngine")]
-    pub ocr_engine: String,
     #[serde(rename = "dataDir")]
     pub data_dir: String,
     #[serde(
@@ -935,12 +933,6 @@ Rules:
             ai_presets: vec![default_free_preset],
             is_loading: false,
             dev_mode: false,
-            #[cfg(target_os = "macos")]
-            ocr_engine: "apple-native".to_string(),
-            #[cfg(target_os = "windows")]
-            ocr_engine: "windows-native".to_string(),
-            #[cfg(target_os = "linux")]
-            ocr_engine: "default".to_string(),
             data_dir: "default".to_string(),
             embedded_llm: EmbeddedLLM::default(),
             auto_start_enabled: true,
@@ -1443,6 +1435,14 @@ mod tests {
             presets[0].get("provider").unwrap().as_str().unwrap(),
             "custom"
         );
+    }
+
+    #[test]
+    fn a_saved_store_with_the_old_ocr_engine_keeps_its_other_settings() {
+        let saved = json!({"ocrEngine": "tesseract", "devMode": true, "port": 4040});
+        let settings: SettingsStore = serde_json::from_value(saved).unwrap();
+        assert!(settings.dev_mode);
+        assert_eq!(settings.recording.port, 4040);
     }
 
     #[test]
