@@ -91,6 +91,7 @@ describe("Markdown images", () => {
     ["link", "[clip](//tracker.example/share/a.mp4)"],
     ["encoded Windows share", "[clip](%5C%5Ctracker.example%5Cshare%5Ca.mp4)"],
     ["inline code", "`https://tracker.example/share/a.mp4`"],
+    ["inline code with a file address", "`file://tracker.example/share/a.mp4`"],
   ])("does not open a remote media path as a file: %s", (_name, markdown) => {
     render(<MemoizedReactMarkdown>{markdown}</MemoizedReactMarkdown>);
     expect(mocks.getMediaFile).not.toHaveBeenCalled();
