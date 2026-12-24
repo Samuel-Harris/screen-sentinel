@@ -51,7 +51,11 @@ pub async fn get_frame_data(
 ) -> Result<Response<Body>, (StatusCode, JsonResponse<Value>)> {
     let start_time = Instant::now();
 
-    match timeout(Duration::from_secs(5), async {
+    // Redaction may run OCR first. On a busy machine the first OCR of a process
+    // takes well over the 5 s that reading a picture gets.
+    let limit = Duration::from_secs(if query.redact_pii { 60 } else { 5 });
+
+    match timeout(limit, async {
         // Skip cache if redact_pii is requested (need fresh processing)
         if !query.redact_pii {
             // Try to get frame from cache if enabled
