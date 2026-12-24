@@ -130,32 +130,36 @@ mod tests {
         run_ocr_in(app, &db, image).await
     }
 
+    /// A frame without an OCR row, as one with accessibility text is stored.
+    async fn insert_snapshot(db: &DatabaseManager, image: &str) -> i64 {
+        db.insert_snapshot_frame_with_ocr(
+            "monitor_1",
+            Utc::now(),
+            image,
+            None,
+            None,
+            None,
+            None,
+            true,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+    }
+
     async fn run_ocr_in(
         app: Router,
         db: &DatabaseManager,
         image: &str,
     ) -> (StatusCode, serde_json::Value) {
-        let frame_id = db
-            .insert_snapshot_frame_with_ocr(
-                "monitor_1",
-                Utc::now(),
-                image,
-                None,
-                None,
-                None,
-                None,
-                true,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
+        let frame_id = insert_snapshot(db, image).await;
 
         let response = app
             .oneshot(
@@ -291,6 +295,41 @@ mod tests {
         assert!(text.contains("Contact"), "{text:?}");
         assert!(!text.contains("user"), "{text:?}");
         assert!(!text.contains("example"), "{text:?}");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_picture_is_never_served_uncovered_when_redaction_is_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let unreadable = dir.path().join("frame.png");
+        std::fs::write(&unreadable, "not a picture").unwrap();
+        let address = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        );
+        for (image, status, redacted) in [
+            (address, StatusCode::OK, Some("true")),
+            (
+                unreadable.to_str().unwrap(),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+            ),
+        ] {
+            let (app, db) = setup_test_app_with_redaction(true).await;
+            let frame_id = insert_snapshot(&db, image).await;
+            let response = app
+                .oneshot(
+                    Request::builder()
+                        .uri(format!("/frames/{frame_id}?redact_pii=true"))
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(response.status(), status, "{image}");
+            let header = response.headers().get("x-pii-redacted");
+            assert_eq!(header.map(|v| v.to_str().unwrap()), redacted, "{image}");
+        }
     }
 
     /// Apple Vision refuses an image this small, and reads a blank one.

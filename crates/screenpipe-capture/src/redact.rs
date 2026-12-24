@@ -5,28 +5,42 @@
 //! Redaction of captured text before it is stored or returned.
 
 use screenpipe_a11y::tree::AccessibilityTreeNode;
-use screenpipe_core::pii_removal::remove_pii;
+use screenpipe_core::pii_removal::{
+    parts::{remove_pii_from_parts, remove_pii_from_text_json},
+    remove_pii,
+};
 
 /// Redact every field of an accessibility node that can hold text from the
 /// screen. The role, subrole, class, identifier and shortcut fields name the
 /// control itself, so they stay as they are.
 ///
-/// Nodes are redacted one at a time, so a label and its value in two nodes,
-/// such as "password:" and the password, are redacted in the full text only.
+/// The nodes' texts are redacted as one text, because a label and its value,
+/// such as "password:" and the password, are often two nodes.
 pub(crate) fn redact_tree_nodes(nodes: &[AccessibilityTreeNode]) -> Vec<AccessibilityTreeNode> {
+    let texts: Vec<&str> = nodes.iter().map(|node| node.text.as_str()).collect();
+    // A text field holds its content in `value`, and its label is another node.
+    let values: Vec<&str> = nodes
+        .iter()
+        .map(|node| node.value.as_deref().unwrap_or(&node.text))
+        .collect();
+    let texts = remove_pii_from_parts(&texts, "\n");
+    let values = remove_pii_from_parts(&values, "\n");
+
     nodes
         .iter()
         .cloned()
-        .map(|mut node| {
-            let text = remove_pii(&node.text);
+        .zip(texts.into_iter().zip(values))
+        .map(|(mut node, (text, value))| {
             if text != node.text {
                 node.text = text;
                 // The spans are character offsets into the original text.
                 // Without them search highlights the whole element.
                 node.lines = None;
             }
+            if node.value.is_some() {
+                node.value = Some(value);
+            }
             for field in [
-                &mut node.value,
                 &mut node.help_text,
                 &mut node.url,
                 &mut node.placeholder,
@@ -45,9 +59,7 @@ pub(crate) fn redact_tree_nodes(nodes: &[AccessibilityTreeNode]) -> Vec<Accessib
 
 /// Redact the text and the bounding-box JSON that OCR returned for one image.
 ///
-/// The JSON is redacted one box at a time, so a value that OCR split over
-/// several boxes, such as a phone number with spaces, is redacted in the text
-/// only. Neither covers a value that wraps onto the next line.
+/// A value that wraps onto the next line can stay in part, in both.
 pub fn redact_ocr(text: &str, text_json: &str) -> (String, String) {
     (remove_pii(text), sanitize_ocr_text_json(text_json))
 }
@@ -61,7 +73,7 @@ fn sanitize_ocr_text_json(text_json: &str) -> String {
     else {
         return text_json.to_string();
     };
-    let sanitized = screenpipe_core::pii_removal::remove_pii_from_text_json(&entries);
+    let sanitized = remove_pii_from_text_json(&entries);
     serde_json::to_string(&sanitized).unwrap_or_else(|_| text_json.to_string())
 }
 
@@ -204,6 +216,27 @@ mod tests {
             assert!(elements.contains(&raw), "{field}: {elements}");
         }
         assert!(result.accessibility_text.unwrap().contains(EMAIL));
+    }
+
+    #[test]
+    fn a_value_is_redacted_when_its_label_is_another_node() {
+        let secret = "hunter2xyz";
+        let node = |text: &str, value: Option<&str>| AccessibilityTreeNode {
+            text: text.into(),
+            value: value.map(Into::into),
+            ..Default::default()
+        };
+
+        let nodes = redact_tree_nodes(&[
+            node("Password:", None),
+            node(secret, None),
+            node("PIN:", None),
+            node("Field", Some(secret)),
+        ]);
+
+        assert_eq!(nodes[0].text, "Password:");
+        assert_eq!(nodes[1].text, "[PASSWORD]");
+        assert_eq!(nodes[3].value.as_deref(), Some("[PASSWORD]"));
     }
 
     #[test]

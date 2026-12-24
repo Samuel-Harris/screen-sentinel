@@ -7,6 +7,13 @@ use regex::{Regex, RegexSet};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
+pub mod parts;
+
+use parts::remove_pii_from_text_json;
+
+/// What replaces a value that follows a word such as "password:".
+const PASSWORD: &str = "PASSWORD";
+
 lazy_static! {
     static ref PII_PATTERNS: Vec<(Regex, &'static str)> = vec![
         // Financial
@@ -37,10 +44,12 @@ lazy_static! {
 
         // Database connection strings with embedded credentials
         // postgres://user:password@host, mysql://user:pass@host, mongodb+srv://user:pass@host
-        (Regex::new(r"(?i)(?:postgres|postgresql|mysql|mariadb|mongodb|mongodb\+srv|redis|rediss|amqp|amqps)://[^:]+:[^@]+@[^\s]+").unwrap(), "CONNECTION_STRING"),
+        (Regex::new(r"(?i)(?:postgres|postgresql|mysql|mariadb|mongodb|mongodb\+srv|redis|rediss|amqp|amqps)://[^:\s]+:[^@\s]+@[^\s]+").unwrap(), "CONNECTION_STRING"),
 
-        // Generic URL with credentials (user:pass@host pattern)
-        (Regex::new(r"[a-z][a-z0-9+.-]*://[^:]+:[^@]+@[^\s]+").unwrap(), "URL_WITH_CREDENTIALS"),
+        // Generic URL with credentials (user:pass@host pattern). Without the
+        // whitespace limits, a plain URL and a later "@" match with all the
+        // text between them.
+        (Regex::new(r"[a-z][a-z0-9+.-]*://[^:\s]+:[^@\s]+@[^\s]+").unwrap(), "URL_WITH_CREDENTIALS"),
 
         // Stripe keys and secrets (sk_live_, sk_test_, pk_live_, pk_test_, whsec_, rk_live_, rk_test_)
         (Regex::new(r"\b(?:sk_live|sk_test|pk_live|pk_test|whsec|rk_live|rk_test)_[A-Za-z0-9]{10,}").unwrap(), "STRIPE_KEY"),
@@ -196,7 +205,7 @@ pub fn remove_pii(text: &str) -> String {
 
     // First, handle password context specially - preserve the keyword, redact only the value
     let mut sanitized = PASSWORD_CONTEXT_PATTERN
-        .replace_all(text, "$1[PASSWORD]")
+        .replace_all(text, format!("$1[{PASSWORD}]"))
         .to_string();
 
     // Only run replace_all for patterns that actually matched
@@ -211,25 +220,6 @@ pub fn remove_pii(text: &str) -> String {
             .to_string();
     }
     sanitized
-}
-
-/// Remove PII from OCR text_json entries
-///
-/// This function sanitizes the "text" field in each OCR bounding box entry,
-/// preserving the coordinate information while redacting any PII.
-pub fn remove_pii_from_text_json(
-    text_json: &[HashMap<String, String>],
-) -> Vec<HashMap<String, String>> {
-    text_json
-        .iter()
-        .map(|entry| {
-            let mut sanitized_entry = entry.clone();
-            if let Some(text) = sanitized_entry.get("text") {
-                sanitized_entry.insert("text".to_string(), remove_pii(text));
-            }
-            sanitized_entry
-        })
-        .collect()
 }
 
 /// Check if a given text contains PII
@@ -252,6 +242,7 @@ fn redacted_pii_type(text: &str) -> Option<String> {
     PII_PATTERNS
         .iter()
         .map(|(_, pii_type)| *pii_type)
+        .chain([PASSWORD])
         .find(|pii_type| text.contains(&format!("[{pii_type}]")))
         .map(str::to_string)
 }
@@ -283,13 +274,13 @@ pub fn detect_pii_regions(
 ) -> Vec<PiiRegion> {
     let mut regions = Vec::new();
 
-    for entry in text_json {
+    for entry in &remove_pii_from_text_json(text_json) {
         let text = match entry.get("text") {
             Some(t) => t,
             None => continue,
         };
 
-        let pii_type = match get_pii_type(text).or_else(|| redacted_pii_type(text)) {
+        let pii_type = match redacted_pii_type(text) {
             Some(t) => t,
             None => continue,
         };
@@ -347,6 +338,12 @@ pub fn detect_pii_regions(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_url_without_credentials_does_not_hide_the_text_after_it() {
+        let text = "https://example.com/a\nNote: ask @sam";
+        assert_eq!(remove_pii(text), text);
+    }
 
     #[test]
     fn test_remove_pii() {

@@ -974,90 +974,68 @@ pub async fn run_frame_ocr(
     }))
 }
 
-/// Apply PII redaction to a frame image
+/// The frame's picture with PII covered. When that cannot be done the caller
+/// gets an error, never the uncovered picture.
 pub(crate) async fn apply_pii_redaction(
     state: &Arc<AppState>,
     frame_id: i64,
     frame_path: &str,
 ) -> Result<Response<Body>, (StatusCode, JsonResponse<Value>)> {
-    // Read the frame file
-    let frame_data = match tokio::fs::read(frame_path).await {
-        Ok(data) => data,
-        Err(e) => {
-            error!("Failed to read frame file for PII redaction: {}", e);
-            return serve_file(frame_path).await; // Fall back to unredacted
-        }
+    let fail = |status: StatusCode, e: String| {
+        error!("Cannot redact the picture of frame {}: {}", frame_id, e);
+        let error = format!("cannot redact the picture: {e}");
+        (status, JsonResponse(json!({ "error": error })))
     };
+    let internal = |e: String| fail(StatusCode::INTERNAL_SERVER_ERROR, e);
 
-    // Get OCR text_json for this frame
-    let text_json_str = match state.db.get_frame_ocr_text_json(frame_id).await {
-        Ok(Some(json)) => json,
-        Ok(None) => {
-            debug!("No OCR data for frame {}, serving unredacted", frame_id);
-            return serve_file(frame_path).await;
-        }
-        Err(e) => {
-            error!("Failed to get OCR data for frame {}: {}", frame_id, e);
-            return serve_file(frame_path).await;
-        }
-    };
-
-    // Parse the text_json
-    let text_json: Vec<HashMap<String, String>> = match serde_json::from_str(&text_json_str) {
-        Ok(json) => json,
-        Err(e) => {
-            debug!("Failed to parse OCR text_json: {}", e);
-            return serve_file(frame_path).await;
-        }
-    };
-
-    // Get image dimensions
-    let img = match image::load_from_memory(&frame_data) {
-        Ok(img) => img,
-        Err(e) => {
-            error!("Failed to load image for PII detection: {}", e);
-            return serve_file(frame_path).await;
-        }
-    };
+    let frame_data = tokio::fs::read(frame_path).await.map_err(|e| {
+        let status = match e.kind() {
+            std::io::ErrorKind::NotFound => StatusCode::NOT_FOUND,
+            _ => StatusCode::INTERNAL_SERVER_ERROR,
+        };
+        fail(status, e.to_string())
+    })?;
+    let img = image::load_from_memory(&frame_data).map_err(|e| internal(e.to_string()))?;
     let (width, height) = img.dimensions();
 
-    // Detect PII regions
-    let pii_regions = detect_pii_regions(&text_json, width, height);
+    let stored = state
+        .db
+        .get_frame_ocr_text_json(frame_id)
+        .await
+        .map_err(|e| internal(e.to_string()))?;
+    let text_json = match stored {
+        Some(text_json) => text_json,
+        // A frame whose text came from the accessibility tree has no boxes yet.
+        None => {
+            let (_, text_json, _) = run_ocr(Arc::new(img), vec![]).await.map_err(|e| {
+                let status = if e.is::<NoOcrEngine>() {
+                    StatusCode::NOT_IMPLEMENTED
+                } else {
+                    StatusCode::INTERNAL_SERVER_ERROR
+                };
+                fail(status, e.to_string())
+            })?;
+            text_json
+        }
+    };
+    let text_json: Vec<HashMap<String, String>> =
+        serde_json::from_str(&text_json).map_err(|e| internal(e.to_string()))?;
 
+    let pii_regions = detect_pii_regions(&text_json, width, height);
     if pii_regions.is_empty() {
         debug!("No PII detected in frame {}", frame_id);
         return serve_file(frame_path).await;
     }
 
-    debug!(
-        "Detected {} PII regions in frame {}: {:?}",
-        pii_regions.len(),
-        frame_id,
-        pii_regions.iter().map(|r| &r.pii_type).collect::<Vec<_>>()
-    );
-
-    // Apply redaction
-    match redact_frame_pii(&frame_data, &pii_regions) {
-        Ok(redacted_data) => {
-            let body = Body::from(redacted_data);
-            Response::builder()
-                .header("content-type", "image/jpeg")
-                .header("cache-control", "no-cache") // Don't cache redacted frames
-                .header("x-pii-redacted", "true")
-                .header("x-pii-regions-count", pii_regions.len().to_string())
-                .body(body)
-                .map_err(|e| {
-                    (
-                        StatusCode::INTERNAL_SERVER_ERROR,
-                        JsonResponse(json!({"error": format!("Failed to create response: {}", e)})),
-                    )
-                })
-        }
-        Err(e) => {
-            error!("Failed to redact PII from frame {}: {}", frame_id, e);
-            serve_file(frame_path).await // Fall back to unredacted
-        }
-    }
+    let redacted_data =
+        redact_frame_pii(&frame_data, &pii_regions).map_err(|e| internal(e.to_string()))?;
+    Response::builder()
+        .header("content-type", "image/jpeg")
+        .header("cache-control", "no-cache") // Don't cache redacted frames
+        .header("x-pii-redacted", "true")
+        .header("x-pii-regions-count", pii_regions.len().to_string())
+        .body(Body::from(redacted_data))
+        .map_err(|e| internal(e.to_string()))
 }
 
 pub(crate) async fn serve_file(path: &str) -> Result<Response, (StatusCode, JsonResponse<Value>)> {
