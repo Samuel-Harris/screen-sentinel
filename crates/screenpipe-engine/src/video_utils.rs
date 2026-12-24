@@ -1042,17 +1042,16 @@ mod pii_redaction_tests {
     }
 
     #[test]
-    fn a_covered_region_keeps_nothing_of_the_picture() {
-        let image_data = create_test_jpeg();
-        let regions = vec![PiiRegion {
-            x: 16,
-            y: 16,
-            width: 32,
-            height: 24,
+    fn covered_regions_keep_nothing_of_the_picture() {
+        let regions = [(16, 16, 32, 24), (56, 64, 24, 16)].map(|(x, y, width, height)| PiiRegion {
+            x,
+            y,
+            width,
+            height,
             pii_type: "CREDIT_CARD".to_string(),
-        }];
+        });
 
-        let result = redact_frame_pii(&image_data, &regions).unwrap();
+        let result = redact_frame_pii(&create_test_jpeg(), &regions).unwrap();
 
         let picture = image::load_from_memory(&result).unwrap().to_luma8();
         // The difference between the lightest and the darkest pixel.
@@ -1060,32 +1059,10 @@ mod pii_redaction_tests {
             let part = image::imageops::crop_imm(&picture, x, y, width, height).to_image();
             part.iter().max().unwrap() - part.iter().min().unwrap()
         };
-        assert!(contrast(16, 16, 32, 24) < 5);
-        assert!(contrast(60, 60, 40, 40) > 200);
-    }
-
-    #[test]
-    fn test_redact_frame_pii_multiple_regions() {
-        let image_data = create_test_jpeg();
-        let regions = vec![
-            PiiRegion {
-                x: 10,
-                y: 10,
-                width: 20,
-                height: 15,
-                pii_type: "CREDIT_CARD".to_string(),
-            },
-            PiiRegion {
-                x: 50,
-                y: 50,
-                width: 25,
-                height: 20,
-                pii_type: "EMAIL".to_string(),
-            },
-        ];
-
-        let result = redact_frame_pii(&image_data, &regions).unwrap();
-        assert!(image::load_from_memory(&result).is_ok());
+        for region in &regions {
+            assert!(contrast(region.x, region.y, region.width, region.height) < 5);
+        }
+        assert!(contrast(60, 0, 40, 40) > 200);
     }
 
     #[test]

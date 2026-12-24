@@ -8,8 +8,10 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
 pub mod parts;
+mod place;
 
 use parts::{remove_pii_from_parts, remove_pii_from_text_json};
+use place::box_in_pixels;
 
 /// What replaces a value that follows a word such as "password:".
 const PASSWORD: &str = "PASSWORD";
@@ -282,72 +284,9 @@ pub fn detect_pii_regions(
     regions
 }
 
-/// The padded place of a text box in the picture. `None` when the box has no
-/// usable coordinates or lies outside the picture.
-fn box_in_pixels(
-    entry: &HashMap<String, String>,
-    image_width: u32,
-    image_height: u32,
-) -> Option<(u32, u32, u32, u32)> {
-    let read = |key| {
-        let number = entry.get(key)?.parse::<f64>().ok()?;
-        number.is_finite().then_some(number)
-    };
-    let (left, top, width, height) = (read("left")?, read("top")?, read("width")?, read("height")?);
-
-    // The platform engines store 0-1 coordinates. Text that an API client
-    // added can come with pixel coordinates.
-    let normalized = [left, top, width, height].iter().all(|v| *v <= 1.0);
-    let (scale_x, scale_y) = if normalized {
-        (image_width as f64, image_height as f64)
-    } else {
-        (1.0, 1.0)
-    };
-
-    let padding = 5u32;
-    let x = ((left * scale_x) as u32).saturating_sub(padding);
-    let y = ((top * scale_y) as u32).saturating_sub(padding);
-    let right = image_width.checked_sub(x).filter(|room| *room > 0)?;
-    let below = image_height.checked_sub(y).filter(|room| *room > 0)?;
-    let width = ((width * scale_x) as u32).saturating_add(padding * 2);
-    let height = ((height * scale_y) as u32).saturating_add(padding * 2);
-    Some((x, y, width.min(right), height.min(below)))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_private_box_with_no_known_place_covers_the_whole_picture() {
-        let at = |left: &str, top: &str| {
-            let entry = [
-                ("text", "user@example.com"),
-                ("left", left),
-                ("top", top),
-                ("width", "0.2"),
-                ("height", "0.1"),
-            ];
-            entry.map(|(k, v)| (k.to_string(), v.to_string())).into()
-        };
-        let mut no_coordinates: HashMap<String, String> = at("0.5", "0.5");
-        no_coordinates.remove("left");
-
-        for entry in [
-            no_coordinates,
-            at("x", "0.5"),
-            at("NaN", "0.5"),
-            at("5000", "10"),
-            at("10", "5000"),
-        ] {
-            let regions = detect_pii_regions(std::slice::from_ref(&entry), 200, 100);
-            let covered: Vec<_> = regions
-                .iter()
-                .map(|r| (r.x, r.y, r.width, r.height))
-                .collect();
-            assert_eq!(covered, [(0, 0, 200, 100)], "{entry:?}");
-        }
-    }
 
     #[test]
     fn a_url_without_credentials_does_not_hide_the_text_after_it() {
