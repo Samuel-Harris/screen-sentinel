@@ -490,7 +490,7 @@ async openViewerWindow(path: string) : Promise<Result<null, string>> {
 }
 },
 /**
- * Perform OCR on a base64-encoded PNG image crop, using the user's configured OCR engine.
+ * Perform OCR on a base64-encoded PNG image crop, using the platform's OCR engine.
  */
 async performOcrOnImage(imageBase64: string) : Promise<Result<string, string>> {
     try {
