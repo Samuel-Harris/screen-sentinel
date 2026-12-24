@@ -64,6 +64,18 @@ describe("the local API key", () => {
     expect(sentKey()).toBeNull();
   });
 
+  it("is reloaded and the request repeated only when the local API refuses it", async () => {
+    const refused = async () => new Response("{}", { status: 401 });
+    network.mockImplementationOnce(refused);
+    await api.localFetch("/health");
+    expect(network).toHaveBeenCalledTimes(2);
+
+    network.mockClear();
+    network.mockImplementationOnce(refused);
+    await api.localFetch("https://example.com/hook");
+    expect(network).toHaveBeenCalledTimes(1);
+  });
+
   it.each(NOT_LOCAL)("is not sent by the global fetch to %s", async (url) => {
     await window.fetch(url);
     expect(sentKey()).toBeNull();

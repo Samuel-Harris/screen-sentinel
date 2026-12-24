@@ -63,6 +63,7 @@ describe("Markdown images", () => {
     ["by reference", `![chart][1]\n\n[1]: ${REMOTE}`, REMOTE],
     ["video", "![chart](https://tracker.example/a.mp4)", "https://tracker.example/a.mp4"],
     ["local API as user info", "![chart](http://localhost:3030@tracker.example/p.png)", "http://localhost:3030@tracker.example/p.png"],
+    ["address that cannot be parsed", "![chart](https://track%20er.example/p.png)", "https://track%20er.example/p.png"],
   ])("shows a remote image as a link: %s", (_name, markdown, href) => {
     const { container } = render(<MemoizedReactMarkdown>{markdown}</MemoizedReactMarkdown>);
 
@@ -76,10 +77,11 @@ describe("Markdown images", () => {
     expect(screen.getByText(REMOTE).closest("a")).toHaveAttribute("href", REMOTE);
   });
 
-  it("keeps the outer link of a linked remote image", () => {
-    const { container } = render(
-      <MemoizedReactMarkdown>{`[![badge](${REMOTE})](https://docs.example/)`}</MemoizedReactMarkdown>,
-    );
+  it.each([
+    ["directly", `[![badge](${REMOTE})](https://docs.example/)`],
+    ["in bold", `[**![badge](${REMOTE})**](https://docs.example/)`],
+  ])("keeps the outer link of a linked remote image: %s", (_name, markdown) => {
+    const { container } = render(<MemoizedReactMarkdown>{markdown}</MemoizedReactMarkdown>);
     expect(loadedUrls(container)).toEqual([]);
     expect(container.querySelectorAll("a")).toHaveLength(1);
     expect(screen.getByText("badge").closest("a")).toHaveAttribute("href", "https://docs.example/");
