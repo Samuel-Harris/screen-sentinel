@@ -236,6 +236,7 @@ mod tests {
 
         assert_eq!(nodes[0].text, "Password:");
         assert_eq!(nodes[1].text, "[PASSWORD]");
+        assert_eq!(nodes[1].value, None);
         assert_eq!(nodes[3].value.as_deref(), Some("[PASSWORD]"));
     }
 

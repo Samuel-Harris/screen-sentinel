@@ -100,4 +100,27 @@ mod tests {
             assert_eq!(remove_pii_from_parts(&parts, " "), expected);
         }
     }
+
+    #[test]
+    fn values_that_overlap_or_touch_are_all_removed() {
+        for (parts, expected) in [
+            // The password and host also look like an address.
+            (
+                vec!["postgres://user:pass@host.com/db"],
+                vec!["[CONNECTION_STRING]"],
+            ),
+            // The password pattern comes after the address pattern in the list.
+            (
+                vec!["Password:", "hunter2xyz user@example.com"],
+                vec!["Password:", "[PASSWORD] [EMAIL]"],
+            ),
+            // The IP address has no word boundary until its neighbour is gone.
+            (
+                vec!["10.0.0.1postgres://user:pass@host.com/db"],
+                vec!["[IP_ADDRESS][CONNECTION_STRING]"],
+            ),
+        ] {
+            assert_eq!(remove_pii_from_parts(&parts, "\n"), expected);
+        }
+    }
 }

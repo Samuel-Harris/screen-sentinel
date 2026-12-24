@@ -341,8 +341,12 @@ mod tests {
 
     #[test]
     fn a_url_without_credentials_does_not_hide_the_text_after_it() {
-        let text = "https://example.com/a\nNote: ask @sam";
-        assert_eq!(remove_pii(text), text);
+        for text in [
+            "https://example.com/a\nNote: ask @sam",
+            "postgres://localhost/db\nTime 10:30, ask @sam",
+        ] {
+            assert_eq!(remove_pii(text), text);
+        }
     }
 
     #[test]

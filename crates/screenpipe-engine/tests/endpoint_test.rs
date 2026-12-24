@@ -307,29 +307,80 @@ mod tests {
             env!("CARGO_MANIFEST_DIR"),
             "/tests/fixtures/email_address.png"
         );
-        for (image, status, redacted) in [
-            (address, StatusCode::OK, Some("true")),
+        for (image, stored_boxes, status, redacted) in [
+            (address, None, StatusCode::OK, Some("true")),
+            (
+                address,
+                Some("not json"),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+            ),
             (
                 unreadable.to_str().unwrap(),
+                None,
                 StatusCode::INTERNAL_SERVER_ERROR,
                 None,
             ),
         ] {
             let (app, db) = setup_test_app_with_redaction(true).await;
             let frame_id = insert_snapshot(&db, image).await;
-            let response = app
-                .oneshot(
-                    Request::builder()
-                        .uri(format!("/frames/{frame_id}?redact_pii=true"))
-                        .body(Body::empty())
-                        .unwrap(),
-                )
-                .await
-                .unwrap();
-            assert_eq!(response.status(), status, "{image}");
+            if let Some(boxes) = stored_boxes {
+                db.insert_ocr_text(frame_id, "text", boxes, Arc::new(OcrEngine::AppleNative))
+                    .await
+                    .unwrap();
+            }
+            let response = get_redacted_picture(app, frame_id).await;
+            assert_eq!(response.status(), status, "{image} {stored_boxes:?}");
             let header = response.headers().get("x-pii-redacted");
-            assert_eq!(header.map(|v| v.to_str().unwrap()), redacted, "{image}");
+            assert_eq!(
+                header.map(|v| v.to_str().unwrap()),
+                redacted,
+                "{image} {stored_boxes:?}"
+            );
         }
+    }
+
+    async fn get_redacted_picture(app: Router, frame_id: i64) -> axum::response::Response {
+        app.oneshot(
+            Request::builder()
+                .uri(format!("/frames/{frame_id}?redact_pii=true"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+    }
+
+    /// A pipe stands in for the picture file, so the test decides how long the
+    /// request takes.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_redacted_picture_may_take_longer_than_a_plain_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let pipe = dir.path().join("frame.png");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap();
+        assert!(made.success());
+
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let frame_id = insert_snapshot(&db, pipe.to_str().unwrap()).await;
+        let writer = std::thread::spawn(move || {
+            // The route opens the file once to see that it is there.
+            drop(std::fs::OpenOptions::new().write(true).open(&pipe).unwrap());
+            std::thread::sleep(std::time::Duration::from_secs(6));
+            let picture = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/email_address.png"
+            );
+            std::fs::write(&pipe, std::fs::read(picture).unwrap()).unwrap();
+        });
+
+        let response = get_redacted_picture(app, frame_id).await;
+        // Before the assertion, or a failure leaves the reader waiting.
+        writer.join().unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     /// Apple Vision refuses an image this small, and reads a blank one.
