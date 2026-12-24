@@ -265,7 +265,7 @@ mod tests {
             "/tests/fixtures/email_address.png"
         ))
         .unwrap();
-        // Tall enough that a blur at the same distance from the bottom misses
+        // Tall enough that a cover at the same distance from the bottom misses
         // the address.
         let mut picture = image::RgbaImage::from_pixel(640, 640, image::Rgba([255; 4]));
         image::imageops::overlay(&mut picture, &address, 0, 0);

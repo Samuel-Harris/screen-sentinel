@@ -38,7 +38,7 @@ use tokio::time::timeout;
 /// Query parameters for frame retrieval
 #[derive(Debug, Deserialize, OaSchema)]
 pub struct GetFrameQuery {
-    /// If true, blur/redact any detected PII (credit cards, SSNs, emails) in the frame
+    /// If true, cover any detected PII (credit cards, SSNs, emails) in the frame
     #[serde(default)]
     pub redact_pii: bool,
 }

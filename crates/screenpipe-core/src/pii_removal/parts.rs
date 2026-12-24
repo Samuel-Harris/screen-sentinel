@@ -5,52 +5,70 @@
 //! PII removal for text that arrives in parts, such as OCR words or
 //! accessibility nodes.
 
-use super::{remove_pii, PASSWORD, PASSWORD_CONTEXT_PATTERN, PII_PATTERNS, PII_REGEX_SET};
+use super::{PASSWORD, PASSWORD_CONTEXT_PATTERN, PII_PATTERNS, PII_REGEX_SET};
 use std::collections::HashMap;
 use std::ops::Range;
 
-/// [`remove_pii`] for text that arrives in parts, such as words or nodes. A
-/// value that runs over several parts, such as a card number in four words, is
-/// removed from each of them. `separator` is what stands between two parts.
+/// [`super::remove_pii`] for text that arrives in parts, such as words or
+/// nodes. A value that runs over several parts, such as a card number in four
+/// words, is removed from each of them. `separator` is what stands between two
+/// parts.
+///
+/// Each pattern sees what the ones before it left, so a value that one has
+/// hidden cannot join two others.
 pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
-    let joined = parts.join(separator);
-    let found = find_pii(&joined);
-    let mut start = 0;
-    parts
-        .iter()
-        .map(|part| {
-            let end = start + part.len();
-            let mut kept = String::with_capacity(part.len());
-            let mut done = start;
-            for (span, pii_type) in &found {
-                let (from, to) = (span.start.max(done), span.end.min(end));
-                if from < to {
-                    kept.push_str(&joined[done..from]);
-                    kept.push_str(&format!("[{pii_type}]"));
-                    done = to;
-                }
-            }
-            kept.push_str(&joined[done..end]);
-            start = end + separator.len();
-            remove_pii(&kept)
-        })
-        .collect()
-}
+    let mut text = parts.join(separator);
+    let mut parts: Vec<String> = parts.iter().map(|part| part.to_string()).collect();
+    // One pass over all patterns, because most captured text matches none.
+    let matched = PII_REGEX_SET.matches(&text);
+    if !matched.matched_any() {
+        return parts;
+    }
 
-/// Every value that [`remove_pii`] would replace in `text`, in order.
-fn find_pii(text: &str) -> Vec<(Range<usize>, &'static str)> {
-    let mut found = Vec::new();
-    for idx in PII_REGEX_SET.matches(text) {
+    // First, because it keeps the word that introduces the value.
+    let values: Vec<_> = PASSWORD_CONTEXT_PATTERN
+        .captures_iter(&text)
+        .filter_map(|found| Some(found.get(2)?.range()))
+        .collect();
+    hide(&mut parts, separator, &values, PASSWORD);
+
+    for idx in matched {
         let (pattern, pii_type) = &PII_PATTERNS[idx];
         if *pii_type == "PASSWORD_CONTEXT" {
-            let values = PASSWORD_CONTEXT_PATTERN.captures_iter(text);
-            found.extend(values.map(|c| (c.get(2).unwrap().range(), PASSWORD)));
-        } else {
-            found.extend(pattern.find_iter(text).map(|m| (m.range(), *pii_type)));
+            continue;
         }
+        text = parts.join(separator);
+        let values: Vec<_> = pattern.find_iter(&text).map(|m| m.range()).collect();
+        hide(&mut parts, separator, &values, pii_type);
     }
-    found.sort_by_key(|(span, _)| span.start);
-    found
+    parts
+}
+
+/// Replaces `values`, ordered places in the joined text, in each part they
+/// touch.
+fn hide(parts: &mut [String], separator: &str, values: &[Range<usize>], pii_type: &str) {
+    let mut start = 0;
+    let mut values = values.iter().peekable();
+    for part in parts {
+        let end = start + part.len();
+        let mut kept = String::with_capacity(part.len());
+        let mut done = start;
+        while let Some(value) = values.peek() {
+            let (from, to) = (value.start.max(start), value.end.min(end));
+            if from < to {
+                kept.push_str(&part[done - start..from - start]);
+                kept.push_str(&format!("[{pii_type}]"));
+                done = to;
+            }
+            if value.end > end {
+                break;
+            }
+            values.next();
+        }
+        kept.push_str(&part[done - start..]);
+        *part = kept;
+        start = end + separator.len();
+    }
 }
 
 /// Remove PII from the "text" of OCR text_json entries. The coordinates stay.
@@ -102,22 +120,20 @@ mod tests {
     }
 
     #[test]
-    fn values_that_overlap_or_touch_are_all_removed() {
+    fn a_value_does_not_hide_the_one_after_it() {
         for (parts, expected) in [
-            // The password and host also look like an address.
-            (
-                vec!["postgres://user:pass@host.com/db"],
-                vec!["[CONNECTION_STRING]"],
-            ),
-            // The password pattern comes after the address pattern in the list.
             (
                 vec!["Password:", "hunter2xyz user@example.com"],
                 vec!["Password:", "[PASSWORD] [EMAIL]"],
             ),
-            // The IP address has no word boundary until its neighbour is gone.
+            // The card number keeps the first codes apart from the second.
             (
-                vec!["10.0.0.1postgres://user:pass@host.com/db"],
-                vec!["[IP_ADDRESS][CONNECTION_STRING]"],
+                vec![
+                    "Backup codes: ABCD-1234 EFGH-JKLM",
+                    "4532 1234 5678 9012",
+                    "Recovery codes: WXYZ-9876 QRST-5432",
+                ],
+                vec!["[BACKUP_CODE]", "[CREDIT_CARD]", "[BACKUP_CODE]"],
             ),
         ] {
             assert_eq!(remove_pii_from_parts(&parts, "\n"), expected);

@@ -7,8 +7,7 @@ use base64::{engine::general_purpose, Engine as _};
 use chrono::NaiveDateTime;
 use chrono::{DateTime, Utc};
 use image::codecs::jpeg::JpegEncoder;
-use image::{DynamicImage, GenericImageView, Rgba};
-use imageproc::filter::gaussian_blur_f32;
+use image::{DynamicImage, Rgba};
 use oasgen::OaSchema;
 use screenpipe_core::pii_removal::PiiRegion;
 use screenpipe_core::{ffmpeg_cmd_async, find_ffmpeg_path};
@@ -973,68 +972,11 @@ pub async fn extract_high_quality_frame(
     Ok(output_path.to_str().unwrap().to_string())
 }
 
-/// Redact PII regions from a frame image by applying blur
+/// Covers `regions` of an encoded picture and returns it as a JPEG.
 ///
-/// # Arguments
-/// * `image_data` - Raw JPEG image bytes
-/// * `regions` - Vector of PII regions to blur
-///
-/// # Returns
-/// Result containing the modified JPEG image bytes
+/// The cover is a solid colour, because blurred text can be recovered, and
+/// large text stays readable through a blur.
 pub fn redact_frame_pii(image_data: &[u8], regions: &[PiiRegion]) -> Result<Vec<u8>> {
-    if regions.is_empty() {
-        // No PII to redact, return original
-        return Ok(image_data.to_vec());
-    }
-
-    // Load the image
-    let img = image::load_from_memory(image_data)?;
-    let mut img_rgba = img.to_rgba8();
-    let (img_width, img_height) = img_rgba.dimensions();
-
-    for region in regions {
-        // Validate region bounds
-        if region.x >= img_width || region.y >= img_height {
-            continue;
-        }
-
-        // Clamp region to image bounds
-        let x = region.x;
-        let y = region.y;
-        let w = region.width.min(img_width - x);
-        let h = region.height.min(img_height - y);
-
-        if w == 0 || h == 0 {
-            continue;
-        }
-
-        // Extract the region to blur
-        let sub_img = img_rgba.view(x, y, w, h).to_image();
-
-        // Apply Gaussian blur (sigma of 10.0 provides strong blur)
-        let blurred = gaussian_blur_f32(&sub_img, 10.0);
-
-        // Copy blurred region back to the image
-        for (dx, dy, pixel) in blurred.enumerate_pixels() {
-            let target_x = x + dx;
-            let target_y = y + dy;
-            if target_x < img_width && target_y < img_height {
-                img_rgba.put_pixel(target_x, target_y, *pixel);
-            }
-        }
-    }
-
-    // Encode back to JPEG
-    let mut output = Cursor::new(Vec::new());
-    let mut encoder = JpegEncoder::new_with_quality(&mut output, 85);
-    encoder.encode_image(&img_rgba)?;
-
-    Ok(output.into_inner())
-}
-
-/// Alternative redaction method using solid color overlay instead of blur
-/// This is faster but less visually appealing
-pub fn redact_frame_pii_solid(image_data: &[u8], regions: &[PiiRegion]) -> Result<Vec<u8>> {
     if regions.is_empty() {
         return Ok(image_data.to_vec());
     }
@@ -1074,9 +1016,7 @@ mod pii_redaction_tests {
     use image::{ImageBuffer, Rgb};
 
     fn create_test_jpeg() -> Vec<u8> {
-        // Create a 100x100 image with a checkerboard pattern so that
-        // blurring a region actually changes pixel values (a uniform
-        // white image stays white after Gaussian blur).
+        // A pattern, so that a region that was not covered shows.
         let img: ImageBuffer<Rgb<u8>, Vec<u8>> = ImageBuffer::from_fn(100, 100, |x, y| {
             if (x / 5 + y / 5) % 2 == 0 {
                 Rgb([0, 0, 0])
@@ -1102,21 +1042,26 @@ mod pii_redaction_tests {
     }
 
     #[test]
-    fn test_redact_frame_pii_single_region() {
+    fn a_covered_region_keeps_nothing_of_the_picture() {
         let image_data = create_test_jpeg();
         let regions = vec![PiiRegion {
-            x: 10,
-            y: 10,
-            width: 30,
-            height: 20,
+            x: 16,
+            y: 16,
+            width: 32,
+            height: 24,
             pii_type: "CREDIT_CARD".to_string(),
         }];
 
         let result = redact_frame_pii(&image_data, &regions).unwrap();
-        // Result should be different from original (blurred)
-        assert_ne!(result, image_data);
-        // Should still be a valid image
-        assert!(image::load_from_memory(&result).is_ok());
+
+        let picture = image::load_from_memory(&result).unwrap().to_luma8();
+        // The difference between the lightest and the darkest pixel.
+        let contrast = |x, y, width, height| {
+            let part = image::imageops::crop_imm(&picture, x, y, width, height).to_image();
+            part.iter().max().unwrap() - part.iter().min().unwrap()
+        };
+        assert!(contrast(16, 16, 32, 24) < 5);
+        assert!(contrast(60, 60, 40, 40) > 200);
     }
 
     #[test]
@@ -1173,21 +1118,6 @@ mod pii_redaction_tests {
 
         let result = redact_frame_pii(&image_data, &regions).unwrap();
         // Should return valid image unchanged (region was skipped)
-        assert!(image::load_from_memory(&result).is_ok());
-    }
-
-    #[test]
-    fn test_redact_frame_pii_solid() {
-        let image_data = create_test_jpeg();
-        let regions = vec![PiiRegion {
-            x: 10,
-            y: 10,
-            width: 30,
-            height: 20,
-            pii_type: "CREDIT_CARD".to_string(),
-        }];
-
-        let result = redact_frame_pii_solid(&image_data, &regions).unwrap();
         assert!(image::load_from_memory(&result).is_ok());
     }
 }

@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 pub mod parts;
 
-use parts::remove_pii_from_text_json;
+use parts::{remove_pii_from_parts, remove_pii_from_text_json};
 
 /// What replaces a value that follows a word such as "password:".
 const PASSWORD: &str = "PASSWORD";
@@ -195,31 +195,10 @@ pub struct PiiRegion {
     pub pii_type: String,
 }
 
+/// Replaces each private value in `text` with its type in brackets, such as
+/// `[EMAIL]`. A word that introduces a value, such as "password:", stays.
 pub fn remove_pii(text: &str) -> String {
-    // Fast path: single RegexSet DFA pass checks all patterns at once.
-    // Most captured text has zero PII, so we avoid 27 individual replace_all calls.
-    let matches: Vec<usize> = PII_REGEX_SET.matches(text).into_iter().collect();
-    if matches.is_empty() {
-        return text.to_string();
-    }
-
-    // First, handle password context specially - preserve the keyword, redact only the value
-    let mut sanitized = PASSWORD_CONTEXT_PATTERN
-        .replace_all(text, format!("$1[{PASSWORD}]"))
-        .to_string();
-
-    // Only run replace_all for patterns that actually matched
-    for idx in matches {
-        let (pattern, replacement) = &PII_PATTERNS[idx];
-        if *replacement == "PASSWORD_CONTEXT" {
-            continue; // Already handled above
-        }
-        let replacement_bracketed = format!("[{}]", replacement);
-        sanitized = pattern
-            .replace_all(&sanitized, replacement_bracketed.as_str())
-            .to_string();
-    }
-    sanitized
+    remove_pii_from_parts(&[text], "").concat()
 }
 
 /// Check if a given text contains PII
@@ -252,6 +231,9 @@ fn redacted_pii_type(text: &str) -> Option<String> {
 /// A box that is already redacted counts too, because the picture still shows
 /// the original text.
 ///
+/// A box whose place is not known covers the whole picture, so that its text
+/// is never left showing.
+///
 /// The text_json is expected to contain entries with:
 /// - "text": the recognized text
 /// - "left", "top", "width", "height": bounding box with a top-left origin (can be
@@ -272,6 +254,7 @@ pub fn detect_pii_regions(
     image_width: u32,
     image_height: u32,
 ) -> Vec<PiiRegion> {
+    let whole_picture = (0, 0, image_width, image_height);
     let mut regions = Vec::new();
 
     for entry in &remove_pii_from_text_json(text_json) {
@@ -285,49 +268,13 @@ pub fn detect_pii_regions(
             None => continue,
         };
 
-        // Parse bounding box coordinates
-        let left = match entry.get("left").and_then(|v| v.parse::<f64>().ok()) {
-            Some(v) => v,
-            None => continue,
-        };
-        let top = match entry.get("top").and_then(|v| v.parse::<f64>().ok()) {
-            Some(v) => v,
-            None => continue,
-        };
-        let width = match entry.get("width").and_then(|v| v.parse::<f64>().ok()) {
-            Some(v) => v,
-            None => continue,
-        };
-        let height = match entry.get("height").and_then(|v| v.parse::<f64>().ok()) {
-            Some(v) => v,
-            None => continue,
-        };
-
-        // The platform engines store 0-1 coordinates. Text that an API client
-        // added can come with pixel coordinates.
-        let (x_px, y_px, w_px, h_px) = if left <= 1.0 && top <= 1.0 && width <= 1.0 && height <= 1.0
-        {
-            let x = (left * image_width as f64) as u32;
-            let y = (top * image_height as f64) as u32;
-            let w = (width * image_width as f64) as u32;
-            let h = (height * image_height as f64) as u32;
-            (x, y, w, h)
-        } else {
-            (left as u32, top as u32, width as u32, height as u32)
-        };
-
-        // Add some padding around the region for better coverage
-        let padding = 5u32;
-        let x_padded = x_px.saturating_sub(padding);
-        let y_padded = y_px.saturating_sub(padding);
-        let w_padded = (w_px + padding * 2).min(image_width - x_padded);
-        let h_padded = (h_px + padding * 2).min(image_height - y_padded);
-
+        let (x, y, width, height) =
+            box_in_pixels(entry, image_width, image_height).unwrap_or(whole_picture);
         regions.push(PiiRegion {
-            x: x_padded,
-            y: y_padded,
-            width: w_padded,
-            height: h_padded,
+            x,
+            y,
+            width,
+            height,
             pii_type,
         });
     }
@@ -335,9 +282,72 @@ pub fn detect_pii_regions(
     regions
 }
 
+/// The padded place of a text box in the picture. `None` when the box has no
+/// usable coordinates or lies outside the picture.
+fn box_in_pixels(
+    entry: &HashMap<String, String>,
+    image_width: u32,
+    image_height: u32,
+) -> Option<(u32, u32, u32, u32)> {
+    let read = |key| {
+        let number = entry.get(key)?.parse::<f64>().ok()?;
+        number.is_finite().then_some(number)
+    };
+    let (left, top, width, height) = (read("left")?, read("top")?, read("width")?, read("height")?);
+
+    // The platform engines store 0-1 coordinates. Text that an API client
+    // added can come with pixel coordinates.
+    let normalized = [left, top, width, height].iter().all(|v| *v <= 1.0);
+    let (scale_x, scale_y) = if normalized {
+        (image_width as f64, image_height as f64)
+    } else {
+        (1.0, 1.0)
+    };
+
+    let padding = 5u32;
+    let x = ((left * scale_x) as u32).saturating_sub(padding);
+    let y = ((top * scale_y) as u32).saturating_sub(padding);
+    let right = image_width.checked_sub(x).filter(|room| *room > 0)?;
+    let below = image_height.checked_sub(y).filter(|room| *room > 0)?;
+    let width = ((width * scale_x) as u32).saturating_add(padding * 2);
+    let height = ((height * scale_y) as u32).saturating_add(padding * 2);
+    Some((x, y, width.min(right), height.min(below)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_private_box_with_no_known_place_covers_the_whole_picture() {
+        let at = |left: &str, top: &str| {
+            let entry = [
+                ("text", "user@example.com"),
+                ("left", left),
+                ("top", top),
+                ("width", "0.2"),
+                ("height", "0.1"),
+            ];
+            entry.map(|(k, v)| (k.to_string(), v.to_string())).into()
+        };
+        let mut no_coordinates: HashMap<String, String> = at("0.5", "0.5");
+        no_coordinates.remove("left");
+
+        for entry in [
+            no_coordinates,
+            at("x", "0.5"),
+            at("NaN", "0.5"),
+            at("5000", "10"),
+            at("10", "5000"),
+        ] {
+            let regions = detect_pii_regions(std::slice::from_ref(&entry), 200, 100);
+            let covered: Vec<_> = regions
+                .iter()
+                .map(|r| (r.x, r.y, r.width, r.height))
+                .collect();
+            assert_eq!(covered, [(0, 0, 200, 100)], "{entry:?}");
+        }
+    }
 
     #[test]
     fn a_url_without_credentials_does_not_hide_the_text_after_it() {
@@ -485,19 +495,6 @@ mod tests {
         assert!(regions.is_empty());
     }
 
-    #[test]
-    fn test_detect_pii_regions_missing_coordinates() {
-        let text_json = vec![HashMap::from([
-            ("text".to_string(), "4532-1234-5678-9012".to_string()),
-            // Missing bounding box coordinates
-        ])];
-
-        let regions = detect_pii_regions(&text_json, 1920, 1080);
-        assert!(regions.is_empty());
-    }
-
-    /// Stored OCR boxes are already redacted when PII removal is on, and the
-    /// picture they came from is not.
     #[test]
     fn redacted_boxes_still_mark_their_place_in_the_picture() {
         let boxes: Vec<_> = [
