@@ -1381,6 +1381,18 @@ mod tests {
         }
     }
 
+    /// Either one on downloads a model at the first start.
+    #[test]
+    fn test_model_redaction_is_off_without_flags() {
+        let cli = Cli::try_parse_from(["screenpipe", "record"]).unwrap();
+        let Command::Record(args) = cli.command else {
+            panic!("expected Record command");
+        };
+        let settings = args.to_recording_settings();
+        assert!(!settings.async_pii_redaction);
+        assert!(!settings.async_image_pii_redaction);
+    }
+
     #[test]
     fn test_monitor_id_flag_enables_vision_over_persisted_disable() {
         // #3648 analog for vision: passing --monitor-id must override a
