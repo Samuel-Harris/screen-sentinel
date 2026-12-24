@@ -46,7 +46,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
-use super::download::fetch;
+use super::download::{download_verified, is_verified};
 use crate::image::{ImageRedactor, ImageRegion};
 use crate::RedactError;
 #[cfg(feature = "onnx-cpu")]
@@ -148,7 +148,7 @@ impl RfdetrConfig {
     /// `<model_path>`. A killed process leaves at most a `.partial`
     /// that the next call cleans up.
     pub async fn ensure_model_present(&self) -> Result<(), RedactError> {
-        if self.model_path.exists() && Self::sha256_matches(&self.model_path)? {
+        if is_verified(&self.model_path, Self::EXPECTED_SHA256)? {
             return Ok(());
         }
 
@@ -158,61 +158,22 @@ impl RfdetrConfig {
                 .map_err(|e| RedactError::Runtime(format!("mkdir {}: {e}", parent.display())))?;
         }
 
-        let tmp = self.model_path.with_extension("onnx.partial");
-        // Best-effort cleanup of a stale partial.
-        let _ = tokio::fs::remove_file(&tmp).await;
-
         tracing::info!(
             url = Self::HF_DOWNLOAD_URL,
             target = %self.model_path.display(),
             "downloading rfdetr_v12.onnx (~54 MB) — first-run only"
         );
-        let bytes = fetch(Self::HF_DOWNLOAD_URL)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr download: {e}")))?;
-        let bytes = bytes.as_ref();
-
-        // Verify SHA-256 BEFORE landing the file at the final path.
-        let actual = Self::hex_sha256(bytes);
-        if actual != Self::EXPECTED_SHA256 {
-            return Err(RedactError::Runtime(format!(
-                "rfdetr download checksum mismatch: got {}, want {}",
-                actual,
-                Self::EXPECTED_SHA256
-            )));
-        }
-
-        tokio::fs::write(&tmp, bytes)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr write tmp: {e}")))?;
-        tokio::fs::rename(&tmp, &self.model_path)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr rename: {e}")))?;
+        download_verified(
+            Self::HF_DOWNLOAD_URL,
+            Self::EXPECTED_SHA256,
+            &self.model_path,
+        )
+        .await?;
         tracing::info!(
             target = %self.model_path.display(),
-            bytes = bytes.len(),
             "rfdetr_v12.onnx ready"
         );
         Ok(())
-    }
-
-    fn hex_sha256(bytes: &[u8]) -> String {
-        use sha2::{Digest, Sha256};
-        let mut hasher = Sha256::new();
-        hasher.update(bytes);
-        let digest = hasher.finalize();
-        let mut s = String::with_capacity(64);
-        for b in digest {
-            use std::fmt::Write;
-            let _ = write!(&mut s, "{b:02x}");
-        }
-        s
-    }
-
-    fn sha256_matches(path: &Path) -> Result<bool, RedactError> {
-        let bytes = std::fs::read(path)
-            .map_err(|e| RedactError::Runtime(format!("read {}: {e}", path.display())))?;
-        Ok(Self::hex_sha256(&bytes) == Self::EXPECTED_SHA256)
     }
 }
 
@@ -506,16 +467,6 @@ mod tests {
     }
 
     #[test]
-    fn hex_sha256_matches_known_value() {
-        // sha256("") = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-        let got = RfdetrConfig::hex_sha256(b"");
-        assert_eq!(
-            got,
-            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
-        );
-    }
-
-    #[test]
     fn corrupt_model_file_returns_runtime_error() {
         // Loading a corrupt/invalid model file (not a real ONNX) must
         // return a RedactError::Runtime, not panic. This test ensures
@@ -540,39 +491,6 @@ mod tests {
             assert!(
                 matches!(res, Err(crate::RedactError::Runtime(_))),
                 "corrupt model must return RedactError::Runtime"
-            );
-        }
-    }
-
-    #[tokio::test]
-    async fn ensure_model_present_passes_through_when_file_already_correct() {
-        use tempfile::tempdir;
-        // Build a small fake "model" file whose sha256 we know, then
-        // patch EXPECTED_SHA256 by constructing a config that points
-        // at it. Since EXPECTED_SHA256 is a const we can't override,
-        // we just verify the wrong-checksum path: an existing file
-        // with the wrong content triggers a re-download attempt.
-        // (Real download path is exercised by integration tests off
-        // the unit-test harness.)
-        let d = tempdir().unwrap();
-        let p = d.path().join("models").join("rfdetr_v12.onnx");
-        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
-        std::fs::write(&p, b"not the real model").unwrap();
-        let cfg = RfdetrConfig {
-            model_path: p.clone(),
-            input_size: 0,
-            conf_threshold: 0.3,
-        };
-        // Wrong-checksum file → ensure_model_present tries to
-        // download. Network may or may not be available in CI, so
-        // accept either Ok (downloaded successfully) or
-        // Err(Runtime("...checksum...")) / Err(Runtime("...GET...")).
-        let res = cfg.ensure_model_present().await;
-        if let Err(e) = &res {
-            let msg = e.to_string();
-            assert!(
-                msg.contains("rfdetr") || msg.contains("checksum") || msg.contains("GET"),
-                "unexpected error variant: {msg}"
             );
         }
     }

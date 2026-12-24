@@ -26,7 +26,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
-use super::download::fetch;
+use super::download::{download_verified, is_verified};
 use crate::image::{ImageRedactor, ImageRegion};
 use crate::RedactError;
 #[cfg(all(feature = "mlx-mac", target_os = "macos", target_arch = "aarch64"))]
@@ -142,7 +142,7 @@ impl RfdetrMlxConfig {
                  fall through to the ONNX adapter"
             )));
         }
-        if self.model_path.exists() && Self::sha256_matches(&self.model_path)? {
+        if is_verified(&self.model_path, Self::EXPECTED_SHA256)? {
             return Ok(());
         }
 
@@ -152,59 +152,22 @@ impl RfdetrMlxConfig {
                 .map_err(|e| RedactError::Runtime(format!("mkdir {}: {e}", parent.display())))?;
         }
 
-        let tmp = self.model_path.with_extension("safetensors.partial");
-        let _ = tokio::fs::remove_file(&tmp).await;
-
         tracing::info!(
             url = Self::HF_DOWNLOAD_URL,
             target = %self.model_path.display(),
             "downloading rfdetr_v9.safetensors (~108 MB) — first-run only"
         );
-        let bytes = fetch(Self::HF_DOWNLOAD_URL)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download: {e}")))?;
-        let bytes = bytes.as_ref();
-
-        let actual = Self::hex_sha256(bytes);
-        if actual != Self::EXPECTED_SHA256 {
-            return Err(RedactError::Runtime(format!(
-                "rfdetr-mlx download checksum mismatch: got {}, want {}",
-                actual,
-                Self::EXPECTED_SHA256
-            )));
-        }
-
-        tokio::fs::write(&tmp, bytes)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx write tmp: {e}")))?;
-        tokio::fs::rename(&tmp, &self.model_path)
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx rename: {e}")))?;
+        download_verified(
+            Self::HF_DOWNLOAD_URL,
+            Self::EXPECTED_SHA256,
+            &self.model_path,
+        )
+        .await?;
         tracing::info!(
             target = %self.model_path.display(),
-            bytes = bytes.len(),
             "rfdetr_v9.safetensors ready"
         );
         Ok(())
-    }
-
-    fn hex_sha256(bytes: &[u8]) -> String {
-        use sha2::{Digest, Sha256};
-        let mut hasher = Sha256::new();
-        hasher.update(bytes);
-        let digest = hasher.finalize();
-        let mut s = String::with_capacity(64);
-        for b in digest {
-            use std::fmt::Write;
-            let _ = write!(&mut s, "{b:02x}");
-        }
-        s
-    }
-
-    fn sha256_matches(path: &Path) -> Result<bool, RedactError> {
-        let bytes = std::fs::read(path)
-            .map_err(|e| RedactError::Runtime(format!("read {}: {e}", path.display())))?;
-        Ok(Self::hex_sha256(&bytes) == Self::EXPECTED_SHA256)
     }
 }
 
