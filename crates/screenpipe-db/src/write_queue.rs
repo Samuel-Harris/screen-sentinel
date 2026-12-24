@@ -65,6 +65,9 @@ pub fn request_write_resume() {
 /// A database write operation with all parameters owned (no borrows).
 /// Only hot-path operations are included here; cold-path writes still use
 /// `begin_immediate_with_retry` directly.
+// The largest variant is the one queued for every captured frame, so boxing it
+// would add an allocation to each capture.
+#[allow(clippy::large_enum_variant)]
 pub(crate) enum WriteOp {
     InsertSnapshotFrameWithOcr {
         device_name: String,

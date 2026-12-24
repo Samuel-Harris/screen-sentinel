@@ -216,6 +216,7 @@ fn quiet_activity_window_ms(visual_check_interval: Duration) -> u64 {
     quiet_ms.min(u64::MAX as u128) as u64
 }
 
+#[allow(clippy::too_many_arguments)]
 fn should_run_visual_check(
     trigger: &Option<CaptureTrigger>,
     visual_check_enabled: bool,
