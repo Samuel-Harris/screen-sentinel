@@ -56,14 +56,19 @@ describe("Providers", () => {
     mocks.state.user = null;
   });
 
-  afterEach(cleanup);
+  afterEach(() => {
+    vi.useRealTimers();
+    cleanup();
+  });
 
   it.each([
     ["no account", null],
     ["an account with no plan", { token: "tok", cloud_subscribed: false, app_entitled: false }],
-  ])("shows the app and leaves the recorder running with %s", (_name, user) => {
+  ])("shows the app and leaves the recorder running with %s", async (_name, user) => {
+    vi.useFakeTimers();
     mocks.state.user = user;
     render(<Providers>app</Providers>);
+    await vi.advanceTimersByTimeAsync(60_000);
 
     expect(screen.getByText("app")).toBeInTheDocument();
     expect(mocks.stopScreenpipe).not.toHaveBeenCalled();
