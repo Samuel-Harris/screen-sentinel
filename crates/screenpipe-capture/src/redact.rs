@@ -47,7 +47,7 @@ pub(crate) fn redact_tree_nodes(nodes: &[AccessibilityTreeNode]) -> Vec<Accessib
 ///
 /// The JSON is redacted one box at a time, so a value that OCR split over
 /// several boxes, such as a phone number with spaces, is redacted in the text
-/// only.
+/// only. Neither covers a value that wraps onto the next line.
 pub fn redact_ocr(text: &str, text_json: &str) -> (String, String) {
     (remove_pii(text), sanitize_ocr_text_json(text_json))
 }
@@ -68,7 +68,7 @@ fn sanitize_ocr_text_json(text_json: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::paired_capture::tests::{make_snap, test_image};
+    use crate::test_support::{make_snap, test_image};
     use crate::{paired_capture, CaptureContext, PairedCaptureResult};
     use chrono::Utc;
     use screenpipe_a11y::tree::{LineSpan, NodeBounds, TreeSnapshot};

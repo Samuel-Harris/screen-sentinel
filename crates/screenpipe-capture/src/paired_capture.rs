@@ -562,15 +562,11 @@ fn a11y_content_is_thin(
 }
 
 #[cfg(test)]
-pub(crate) mod tests {
+mod tests {
     use super::*;
-    use image::{DynamicImage, RgbImage};
+    use crate::test_support::{make_snap, test_image};
     use screenpipe_a11y::tree::AccessibilityTreeNode;
     use tempfile::TempDir;
-
-    pub(crate) fn test_image() -> Arc<DynamicImage> {
-        Arc::new(DynamicImage::ImageRgb8(RgbImage::new(100, 100)))
-    }
 
     fn assert_no_ocr_engine(result: Result<PairedCaptureResult>) {
         let error = result.unwrap_err();
@@ -772,39 +768,7 @@ pub(crate) mod tests {
         );
     }
 
-    #[test]
-    fn test_pii_removal_disabled() {
-        // When use_pii_removal is false, text should pass through unchanged
-        let text = "louis@screenpi.pe";
-        let sanitized_text: Option<String> = Some(text).map(|t| t.to_string());
-        assert_eq!(sanitized_text.as_deref(), Some("louis@screenpi.pe"));
-    }
-
     // --- a11y_content_is_thin tests ---
-
-    pub(crate) fn make_snap(nodes: Vec<AccessibilityTreeNode>) -> TreeSnapshot {
-        let text = nodes
-            .iter()
-            .map(|n| n.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        TreeSnapshot {
-            app_name: "Test".to_string(),
-            window_name: "Test Window".to_string(),
-            text_content: text,
-            nodes,
-            browser_url: None,
-            document_path: None,
-            timestamp: Utc::now(),
-            node_count: 0,
-            walk_duration: std::time::Duration::from_millis(1),
-            content_hash: 0,
-            simhash: 0,
-            truncated: false,
-            truncation_reason: screenpipe_a11y::tree::TruncationReason::None,
-            max_depth_reached: 0,
-        }
-    }
 
     #[test]
     fn test_thin_known_canvas_app_google_docs() {
