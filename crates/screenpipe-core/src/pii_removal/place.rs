@@ -81,6 +81,8 @@ mod tests {
         // As Apple Vision places text that fills the picture.
         assert_eq!(at("-0.002", "0.5", "1.002", "0.1"), (0, 45, 200, 20));
         assert_eq!(at("0.5", "-0.002", "0.1", "1.002"), (95, 0, 30, 100));
+        // Three pixels, not three times the picture.
+        assert_eq!(at("0", "0", "3", "3"), (0, 0, 13, 13));
         // Larger than the picture.
         assert_eq!(at("150", "60", "9999999999", "10"), (145, 55, 55, 20));
         assert_eq!(at("150", "60", "10", "9999999999"), (145, 55, 20, 45));
@@ -93,6 +95,8 @@ mod tests {
         assert_eq!(at("x", "0.5", "0.2", "0.1"), whole);
         assert_eq!(at("NaN", "0.5", "0.2", "0.1"), whole);
         assert_eq!(at("0.5", "0.5", "0", "0.1"), whole);
+        assert_eq!(at("0.5", "0.5", "-0.2", "0.1"), whole);
+        assert_eq!(at("0.5", "0.5", "0.2", "0"), whole);
         assert_eq!(at("0.5", "0.5", "0.2", "-0.1"), whole);
         // Beyond the right and the lower edge. The first two touch it.
         assert_eq!(at("205", "10", "10", "10"), whole);

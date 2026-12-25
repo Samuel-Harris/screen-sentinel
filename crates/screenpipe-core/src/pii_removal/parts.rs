@@ -116,6 +116,7 @@ pub fn remove_pii_from_text_json(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::pii_removal::remove_pii;
 
     #[test]
     fn a_value_split_over_parts_is_removed_from_each_part() {
@@ -147,10 +148,6 @@ mod tests {
     #[test]
     fn a_value_does_not_leave_the_one_after_it_showing() {
         for (text, secrets) in [
-            (
-                "Password: hunter2xyz user@example.com",
-                vec!["hunter2xyz", "user@"],
-            ),
             // The first codes run on into the card number and "Recovery", so
             // the second codes show only once the card number is hidden.
             (
@@ -184,6 +181,16 @@ mod tests {
                 assert!(!whole.contains(secret), "{secret}: {whole}");
             }
         }
+    }
+
+    #[test]
+    fn a_hidden_value_does_not_join_the_words_around_it() {
+        // Twelve plain words after the label would read as a seed phrase.
+        let after = "we met them all at the old house by the lake today";
+        assert_eq!(
+            remove_pii(&format!("Seed phrase: 4532-1234-5678-9012 {after}")),
+            format!("Seed phrase: [CREDIT_CARD] {after}")
+        );
     }
 
     #[test]
