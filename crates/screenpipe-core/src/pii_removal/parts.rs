@@ -6,10 +6,15 @@
 //! accessibility nodes.
 
 use super::{PASSWORD, PASSWORD_CONTEXT_PATTERN, PII_PATTERNS, PII_REGEX_SET};
+use lazy_static::lazy_static;
 use regex::Regex;
 use std::cmp::Reverse;
 use std::collections::HashMap;
 use std::ops::Range;
+
+lazy_static! {
+    static ref SPACE: Regex = Regex::new(r"\s+").unwrap();
+}
 
 /// [`super::remove_pii`] for text that arrives in parts, such as words or
 /// nodes. A value that runs over several parts, such as a card number in four
@@ -22,23 +27,34 @@ use std::ops::Range;
 pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
     let text = parts.join(separator);
     // One pass over all patterns, because most captured text matches none.
-    if !PII_REGEX_SET.is_match(&text) {
+    let matched = PII_REGEX_SET.matches(&text);
+    if !matched.matched_any() {
         return parts.iter().map(|part| part.to_string()).collect();
     }
     // On its own, because it keeps the word that introduces the value.
-    let passwords = find_all(&PASSWORD_CONTEXT_PATTERN, 2, &text);
-    let mut found: Vec<_> = passwords.into_iter().map(|v| (v, PASSWORD)).collect();
+    let mut found: Vec<_> = find_all(&PASSWORD_CONTEXT_PATTERN, &text)
+        .into_iter()
+        .filter_map(|whole| {
+            PASSWORD_CONTEXT_PATTERN
+                .captures_at(&text, whole.start)?
+                .get(2)
+        })
+        .map(|value| (value.range(), PASSWORD))
+        .collect();
 
     let mut rest = text.clone();
-    for (pattern, pii_type) in PII_PATTERNS.iter() {
-        if *pii_type == "PASSWORD_CONTEXT" {
-            continue;
-        }
-        let in_text = find_all(pattern, 0, &text);
-        found.extend(in_text.into_iter().map(|value| (value, *pii_type)));
-        let in_rest = find_all(pattern, 0, &rest);
+    for idx in &matched {
+        let in_text = find_values(idx, &text);
+        let in_rest = find_values(idx, &rest);
         blank(&mut rest, &in_rest);
-        found.extend(in_rest.into_iter().map(|value| (value, *pii_type)));
+        if in_rest != in_text {
+            found.extend(in_rest);
+        }
+        found.extend(in_text);
+    }
+    // Some patterns match only once other values are hidden.
+    for idx in &PII_REGEX_SET.matches(&rest) {
+        found.extend(find_values(idx, &rest));
     }
     let found = without_overlaps(found);
 
@@ -53,28 +69,34 @@ pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
         .collect()
 }
 
-/// The places of `group` in every match of `pattern`, also in matches that
-/// begin inside another one. A value can run on into the label of a second
-/// value of the same type, and that label has to be read too.
-fn find_all(pattern: &Regex, group: usize, text: &str) -> Vec<Range<usize>> {
-    let mut values = Vec::new();
-    let mut from = 0;
-    while let Some(found) = pattern.captures_at(text, from) {
-        let whole = found.get_match().range();
-        values.extend(found.get(group).map(|value| value.range()));
-        from = next_word(text, whole);
+/// The places in `text` that the pattern at `idx` hides, with its type.
+fn find_values(idx: usize, text: &str) -> Vec<(Range<usize>, &'static str)> {
+    let (pattern, pii_type) = &PII_PATTERNS[idx];
+    if *pii_type == "PASSWORD_CONTEXT" {
+        return Vec::new();
     }
-    values
+    let values = find_all(pattern, text).into_iter();
+    values.map(|value| (value, *pii_type)).collect()
+}
+
+/// Every match of `pattern`, also those that begin inside another one. A value
+/// can run on into the label of a second value of the same type, and that label
+/// has to be read too.
+fn find_all(pattern: &Regex, text: &str) -> Vec<Range<usize>> {
+    let mut matches = Vec::new();
+    let mut from = 0;
+    while let Some(found) = pattern.find_at(text, from) {
+        from = next_word(text, found.range());
+        matches.push(found.range());
+    }
+    matches
 }
 
 /// Where the second word of `place` begins, or the end of `place`. Only space
 /// parts words: a long address would otherwise be read again from every dot.
 fn next_word(text: &str, place: Range<usize>) -> usize {
-    let value = &text[place.clone()];
-    value
-        .find(char::is_whitespace)
-        .and_then(|gap| Some(gap + value[gap..].find(|c: char| !c.is_whitespace())?))
-        .map_or(place.end, |word| place.start + word)
+    let space = SPACE.find(&text[place.clone()]);
+    space.map_or(place.end, |space| place.start + space.end())
 }
 
 /// Orders the values and cuts each one where the one before it ends. Of those
@@ -101,8 +123,8 @@ fn without_overlaps(mut found: Vec<(Range<usize>, &str)>) -> Vec<(Range<usize>, 
 
 /// Overwrites `values` in `text` and keeps its length, so that places in it
 /// stay places in the original text.
-fn blank(text: &mut String, values: &[Range<usize>]) {
-    for value in values {
+fn blank(text: &mut String, values: &[(Range<usize>, &str)]) {
+    for (value, _) in values {
         text.replace_range(value.clone(), &"\0".repeat(value.len()));
     }
 }
