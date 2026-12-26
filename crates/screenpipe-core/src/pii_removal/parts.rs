@@ -250,8 +250,8 @@ mod tests {
                 "PIN: Password: 482913 then Password: PIN: 660218",
                 vec!["482913", "660218"],
             ),
-            // "Recovery" takes "seed phrase" as its first two words, so the
-            // last word shows unless the label is found 24 long words back.
+            // "Recovery" takes "seed phrase" as its first two words, so the last
+            // two show unless the label is found again 22 long words back.
             (
                 "Recovery seed phrase absolute accident activity addition american \
                  announce anything approval arrested audience balanced birthday \
@@ -263,6 +263,17 @@ mod tests {
             (
                 "628 505 6984ee258da3364c0c709ac2026ba8615406-us13api_rynZZ8qxtjr6iUjOfCL3avUW",
                 vec!["rynZZ8"],
+            ),
+            // A password label that is also an env name: the card is no password,
+            // and the env value goes on after it.
+            (
+                "DB_PASSWORD= 4532 1234 5678 9012/zzsecretzz",
+                vec!["9012", "zzsecretzz"],
+            ),
+            (
+                "Authorization: my-service-account-bearer \
+                 MY_LONG_SERVICE_ACCOUNT_KEY= 4532 1234 5678 9012/zzsecretzz",
+                vec!["9012", "zzsecretzz"],
             ),
             // The PIN and the card number read as one longer number.
             (
