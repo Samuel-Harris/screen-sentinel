@@ -61,7 +61,7 @@ struct Lookup {
 
 impl Sandbox {
     fn new() -> Self {
-        let root = tempfile::tempdir().unwrap();
+        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
         for dir in ["app", "home", "cwd", "path"] {
             fs::create_dir(root.path().join(dir)).unwrap();
         }
@@ -72,13 +72,16 @@ impl Sandbox {
         self.root.path().canonicalize().unwrap().join(name)
     }
 
-    /// Runs the lookup from a copy of this binary in `app`. Any web request it
-    /// makes goes to a local proxy that counts the connection and drops it.
+    /// Runs the lookup from this binary, linked into `app`. A copy could not
+    /// always start: a child that another test starts at that moment holds the
+    /// copy open for writing, and Linux refuses to run such a file. Any web
+    /// request it makes goes to a local proxy that counts the connection and
+    /// drops it.
     fn look_up(&self) -> Lookup {
         let exe = self
             .dir("app")
             .join(format!("lookup{}", std::env::consts::EXE_SUFFIX));
-        fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
+        fs::hard_link(std::env::current_exe().unwrap(), &exe).unwrap();
 
         let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
         let proxy_url = format!("http://{}", proxy.local_addr().unwrap());
