@@ -10,7 +10,7 @@ use std::net::TcpListener;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, PoisonError};
 
 const CHILD_MARKER: &str = "FFMPEG_LOOKUP_CHILD";
 const FFMPEG: &str = if cfg!(windows) {
@@ -25,6 +25,11 @@ const FFPROBE: &str = if cfg!(windows) {
 };
 const NOT_FOUND: &str =
     r#"ERROR ffmpeg and ffprobe not found: install them with "brew install ffmpeg""#;
+
+/// Held while the binary is copied and run. A child started during another
+/// test's copy inherits it still open for writing, and Linux refuses to run a
+/// file in that state.
+static ONE_CHILD_AT_A_TIME: Mutex<()> = Mutex::new(());
 
 struct StderrLogger;
 
@@ -61,7 +66,7 @@ struct Lookup {
 
 impl Sandbox {
     fn new() -> Self {
-        let root = tempfile::tempdir_in(env!("CARGO_TARGET_TMPDIR")).unwrap();
+        let root = tempfile::tempdir().unwrap();
         for dir in ["app", "home", "cwd", "path"] {
             fs::create_dir(root.path().join(dir)).unwrap();
         }
@@ -72,16 +77,16 @@ impl Sandbox {
         self.root.path().canonicalize().unwrap().join(name)
     }
 
-    /// Runs the lookup from this binary, linked into `app`. A copy could not
-    /// always start: a child that another test starts at that moment holds the
-    /// copy open for writing, and Linux refuses to run such a file. Any web
-    /// request it makes goes to a local proxy that counts the connection and
-    /// drops it.
+    /// Runs the lookup from a copy of this binary in `app`. Any web request it
+    /// makes goes to a local proxy that counts the connection and drops it.
     fn look_up(&self) -> Lookup {
+        let _turn = ONE_CHILD_AT_A_TIME
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner);
         let exe = self
             .dir("app")
             .join(format!("lookup{}", std::env::consts::EXE_SUFFIX));
-        fs::hard_link(std::env::current_exe().unwrap(), &exe).unwrap();
+        fs::copy(std::env::current_exe().unwrap(), &exe).unwrap();
 
         let proxy = TcpListener::bind("127.0.0.1:0").unwrap();
         let proxy_url = format!("http://{}", proxy.local_addr().unwrap());
