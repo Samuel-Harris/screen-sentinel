@@ -246,6 +246,24 @@ mod tests {
             ),
             ("Password: PIN: 482913", vec!["482913"]),
             ("Password:PIN:Passcode: 482913", vec!["482913"]),
+            (
+                "PIN: Password: 482913 then Password: PIN: 660218",
+                vec!["482913", "660218"],
+            ),
+            // "Recovery" takes "seed phrase" as its first two words, so the
+            // last word shows unless the label is found 24 long words back.
+            (
+                "Recovery seed phrase absolute accident activity addition american \
+                 announce anything approval arrested audience balanced birthday \
+                 brothers business calendar campaign cardinal category champion \
+                 children cinnamon civilian clothing zzlastzz",
+                vec!["absolute", "clothing", "zzlastzz"],
+            ),
+            // Three values with nothing between them.
+            (
+                "628 505 6984ee258da3364c0c709ac2026ba8615406-us13api_rynZZ8qxtjr6iUjOfCL3avUW",
+                vec!["rynZZ8"],
+            ),
             // The PIN and the card number read as one longer number.
             (
                 "PIN: 2021 4532 1234 5678 9012",
