@@ -13,8 +13,13 @@ use std::collections::HashMap;
 use std::ops::Range;
 
 lazy_static! {
-    static ref SPACE: Regex = Regex::new(r"\s+").unwrap();
+    static ref WORD_START: Regex = Regex::new(r"\b\w").unwrap();
 }
+
+/// How far before the end of a value a label is looked for that it ran over.
+/// It fits the longest label with a seed phrase. Without it, a page of codes
+/// would be read again from each of its words.
+const TAIL: usize = 256;
 
 /// [`super::remove_pii`] for text that arrives in parts, such as words or
 /// nodes. A value that runs over several parts, such as a card number in four
@@ -27,13 +32,15 @@ lazy_static! {
 pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
     let text = parts.join(separator);
     // One pass over all patterns, because most captured text matches none.
-    let matched = PII_REGEX_SET.matches(&text);
-    if !matched.matched_any() {
+    let in_text = PII_REGEX_SET.matches(&text);
+    if !in_text.matched_any() {
         return parts.iter().map(|part| part.to_string()).collect();
     }
     // On its own, because it keeps the word that introduces the value.
-    let mut found: Vec<_> = find_all(&PASSWORD_CONTEXT_PATTERN, &text)
-        .into_iter()
+    let mut labelled = find_all(&PASSWORD_CONTEXT_PATTERN, &text);
+    labelled.extend(find_inside(&PASSWORD_CONTEXT_PATTERN, &text, &labelled));
+    let mut found: Vec<_> = labelled
+        .iter()
         .filter_map(|whole| {
             PASSWORD_CONTEXT_PATTERN
                 .captures_at(&text, whole.start)?
@@ -43,18 +50,24 @@ pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
         .collect();
 
     let mut rest = text.clone();
-    for idx in &matched {
-        let in_text = find_values(idx, &text);
-        let in_rest = find_values(idx, &rest);
-        blank(&mut rest, &in_rest);
-        if in_rest != in_text {
-            found.extend(in_rest);
+    let mut in_rest = in_text.clone();
+    for (idx, (pattern, pii_type)) in PII_PATTERNS.iter().enumerate() {
+        if *pii_type == "PASSWORD_CONTEXT" {
+            continue;
         }
-        found.extend(in_text);
-    }
-    // Some patterns match only once other values are hidden.
-    for idx in &PII_REGEX_SET.matches(&rest) {
-        found.extend(find_values(idx, &rest));
+        let mut values = Vec::new();
+        if in_text.matched(idx) {
+            values = find_all(pattern, &text);
+            values.extend(find_inside(pattern, &text, &values));
+        }
+        if in_rest.matched(idx) {
+            let left = find_all(pattern, &rest);
+            values.extend(find_inside(pattern, &rest, &left));
+            blank(&mut rest, &left);
+            values.extend(left);
+            in_rest = PII_REGEX_SET.matches(&rest);
+        }
+        found.extend(values.into_iter().map(|value| (value, *pii_type)));
     }
     let found = without_overlaps(found);
 
@@ -69,34 +82,33 @@ pub fn remove_pii_from_parts(parts: &[&str], separator: &str) -> Vec<String> {
         .collect()
 }
 
-/// The places in `text` that the pattern at `idx` hides, with its type.
-fn find_values(idx: usize, text: &str) -> Vec<(Range<usize>, &'static str)> {
-    let (pattern, pii_type) = &PII_PATTERNS[idx];
-    if *pii_type == "PASSWORD_CONTEXT" {
-        return Vec::new();
-    }
-    let values = find_all(pattern, text).into_iter();
-    values.map(|value| (value, *pii_type)).collect()
-}
-
-/// Every match of `pattern`, also those that begin inside another one. A value
-/// can run on into the label of a second value of the same type, and that label
-/// has to be read too.
 fn find_all(pattern: &Regex, text: &str) -> Vec<Range<usize>> {
-    let mut matches = Vec::new();
-    let mut from = 0;
-    while let Some(found) = pattern.find_at(text, from) {
-        from = next_word(text, found.range());
-        matches.push(found.range());
-    }
-    matches
+    pattern.find_iter(text).map(|found| found.range()).collect()
 }
 
-/// Where the second word of `place` begins, or the end of `place`. Only space
-/// parts words: a long address would otherwise be read again from every dot.
-fn next_word(text: &str, place: Range<usize>) -> usize {
-    let space = SPACE.find(&text[place.clone()]);
-    space.map_or(place.end, |space| place.start + space.end())
+/// The matches of `pattern` that begin inside one of `values`. A value can run
+/// on into the label of a second one, which then has to be read too.
+fn find_inside(pattern: &Regex, text: &str, values: &[Range<usize>]) -> Vec<Range<usize>> {
+    let mut inside = Vec::new();
+    for value in values {
+        let mut from = next_word(text, value);
+        while let Some(found) = pattern.find_at(text, from) {
+            if found.start() >= value.end {
+                break;
+            }
+            from = next_word(text, &found.range());
+            inside.push(found.range());
+        }
+    }
+    inside
+}
+
+/// Where a word begins in the tail of `value`, after its first letter, or the
+/// end of `value`.
+fn next_word(text: &str, value: &Range<usize>) -> usize {
+    let from = (value.start + 1).max(value.end.saturating_sub(TAIL));
+    let word = WORD_START.find_at(&text[..value.end], from);
+    word.map_or(value.end, |word| word.start())
 }
 
 /// Orders the values and cuts each one where the one before it ends. Of those
@@ -123,8 +135,8 @@ fn without_overlaps(mut found: Vec<(Range<usize>, &str)>) -> Vec<(Range<usize>, 
 
 /// Overwrites `values` in `text` and keeps its length, so that places in it
 /// stay places in the original text.
-fn blank(text: &mut String, values: &[(Range<usize>, &str)]) {
-    for (value, _) in values {
+fn blank(text: &mut String, values: &[Range<usize>]) {
+    for value in values {
         text.replace_range(value.clone(), &"\0".repeat(value.len()));
     }
 }
@@ -233,6 +245,7 @@ mod tests {
                 vec!["AAAA", "2222", "abandon", "accident", "WXYZ", "5432"],
             ),
             ("Password: PIN: 482913", vec!["482913"]),
+            ("Password:PIN:Passcode: 482913", vec!["482913"]),
             // The PIN and the card number read as one longer number.
             (
                 "PIN: 2021 4532 1234 5678 9012",
@@ -243,6 +256,25 @@ mod tests {
                 "CARD_KEY=4532 1234 5678 9012/zzsecretzz end",
                 vec!["4532", "9012", "zzsecretzz"],
             ),
+            // The first phrase runs on over ten words of the second.
+            (
+                "seed phrase abandon ability able about above absent absorb abstract \
+                 absurd abuse access accident recovery phrase universe umbrella \
+                 tomorrow surprise sentence scissors response purchase property \
+                 pleasure physical persuade",
+                vec!["abandon", "accident", "universe", "physical", "persuade"],
+            ),
+            // The first codes run on over the name of the key.
+            (
+                "Backup codes: ABCD-1234 EFGH-5678 CARDKEY= 4532 1234 5678 9012/zzsecretzz",
+                vec!["5678", "9012", "zzsecretzz"],
+            ),
+            (
+                "4532 1234 5678 9012-4111-2222-3333-7444",
+                vec!["9012", "7444"],
+            ),
+            ("password=abc12345,PIN: 482913", vec!["abc12345", "482913"]),
+            ("PIN:\nPassword: hunter2xyz", vec!["hunter2xyz"]),
             // The same, after a first key that runs on into "CARD_KEY".
             (
                 "MY_KEY = CARD_KEY= 4532 1234 5678 9012/zzsecretzz end",
