@@ -490,7 +490,7 @@ async openViewerWindow(path: string) : Promise<Result<null, string>> {
 }
 },
 /**
- * Perform OCR on a base64-encoded PNG image crop, using the user's configured OCR engine.
+ * Perform OCR on a base64-encoded PNG image crop, using the platform's OCR engine.
  */
 async performOcrOnImage(imageBase64: string) : Promise<Result<string, string>> {
     try {
@@ -1213,7 +1213,7 @@ asyncPiiRedaction?: boolean;
  * default — orthogonal to `async_pii_redaction` (text path),
  * independently togglable. Requires the `screenpipe-redact`
  * crate to be built with one of the `onnx-*` cargo features and
- * the `rfdetr_v8.onnx` model present at `~/.screenpipe/models/`.
+ * the `rfdetr_v12.onnx` model present at `~/.screenpipe/models/`.
  */
 asyncImagePiiRedaction?: boolean;
 /**
@@ -1282,7 +1282,7 @@ listenOnLan?: boolean }) &
  * that the Rust struct doesn't know about. Without this, `save()` would
  * serialize only known fields and silently wipe frontend-only data.
  */
-({ [key in string]: null | boolean | number | string | JsonValue[] | { [key in string]: JsonValue } }) & { aiPresets: AIPreset[]; isLoading: boolean; devMode: boolean; ocrEngine: string; dataDir: string; embeddedLLM: EmbeddedLLM; autoStartEnabled: boolean; platform: string; disabledShortcuts: string[]; user: User; showScreenpipeShortcut: string; startRecordingShortcut: string; stopRecordingShortcut: string; searchShortcut: string; lockVaultShortcut?: string; showShortcutOverlay?: boolean;
+({ [key in string]: null | boolean | number | string | JsonValue[] | { [key in string]: JsonValue } }) & { aiPresets: AIPreset[]; isLoading: boolean; devMode: boolean; dataDir: string; embeddedLLM: EmbeddedLLM; autoStartEnabled: boolean; platform: string; disabledShortcuts: string[]; user: User; showScreenpipeShortcut: string; startRecordingShortcut: string; stopRecordingShortcut: string; searchShortcut: string; lockVaultShortcut?: string; showShortcutOverlay?: boolean;
 /**
  * Overlay size: "small" (default), "medium" (1.5x), "large" (2x)
  */
