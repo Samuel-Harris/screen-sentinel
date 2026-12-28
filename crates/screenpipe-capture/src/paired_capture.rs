@@ -678,7 +678,13 @@ mod tests {
             truncation_reason: screenpipe_a11y::tree::TruncationReason::None,
             max_depth_reached: 0,
         };
-        let result = paired_capture(&ctx, Some(&snap)).await.unwrap();
+        // So little text counts as thin, so OCR runs as well.
+        let result = paired_capture(&ctx, Some(&snap)).await;
+        if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
+            assert_no_ocr_engine(result);
+            return;
+        }
+        let result = result.unwrap();
 
         assert!(result.frame_id > 0);
         assert_eq!(result.text_source.as_deref(), Some("accessibility"));
