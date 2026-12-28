@@ -6406,7 +6406,6 @@ version = "0.4.15"
 dependencies = [
  "anyhow",
  "arc-swap",
- "async-trait",
  "axum",
  "base64 0.22.1",
  "bincode",
