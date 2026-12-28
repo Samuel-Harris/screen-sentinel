@@ -134,10 +134,11 @@ describe("notifications", () => {
   afterEach(() => vi.unstubAllGlobals());
 
   async function expectOpensOnlyOnClick() {
-    const link = await screen.findByText("chart");
+    await screen.findByText("chart");
     expect(loadedUrls(document)).toEqual([]);
     expect(mocks.openExternal).not.toHaveBeenCalled();
-    fireEvent.click(link);
+    // The panel's countdown replaces the link on every tick, so a link found before an await may be detached.
+    fireEvent.click(screen.getByText("chart"));
     await waitFor(() => expect(mocks.openExternal).toHaveBeenCalledWith(REMOTE));
   }
 
