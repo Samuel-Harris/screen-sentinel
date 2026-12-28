@@ -6445,7 +6445,6 @@ name = "screenpipe-events"
 version = "0.4.15"
 dependencies = [
  "anyhow",
- "chrono",
  "criterion",
  "futures",
  "once_cell",
