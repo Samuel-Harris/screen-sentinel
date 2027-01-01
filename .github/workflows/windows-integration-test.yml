@@ -128,7 +128,6 @@ jobs:
         $arguments = @(
           "record",
           "--debug",
-          "--disable-telemetry",
           "--data-dir",
           $screenpipeDir
         )
