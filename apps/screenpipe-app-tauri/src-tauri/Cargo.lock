@@ -8868,7 +8868,6 @@ dependencies = [
  "sqlx",
  "sysinfo",
  "tempfile",
- "tinfoil",
  "tokio",
  "tokio-util",
  "tower-http 0.5.2",
