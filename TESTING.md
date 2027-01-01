@@ -842,9 +842,6 @@ grep -E "audio.*timeout|audio.*error|device.*disconnect" ~/.screenpipe/screenpip
 
 # window/overlay issues
 grep -E "show_existing|panel.*level|Accessory|activation_policy" ~/.screenpipe/screenpipe-app.*.log
-
-# Apple Intelligence
-grep -E "FoundationModels|apple.intelligence|fm_generate" ~/.screenpipe/screenpipe-app.*.log
 ```
 
 ### 12. mainland china / great firewall
