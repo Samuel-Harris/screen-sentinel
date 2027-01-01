@@ -18,7 +18,7 @@ const platform = {
 	darwin: 'macos',
 	linux: 'linux',
 }[os.platform()]
-// Windows arch: 'x64' (amd64) or 'arm64' (aarch64) — used for bun binary name and ffmpeg/CRT paths
+// Windows arch: 'x64' (amd64) or 'arm64' (aarch64) — used for ffmpeg/CRT paths
 const winArch = platform === 'windows' ? (process.arch === 'arm64' ? 'arm64' : 'x64') : null
 const cwd = process.cwd()
 console.log('cwd', cwd)
@@ -73,205 +73,6 @@ const exports = {
 	cmake: 'C:\\Program Files\\CMake\\bin',
 }
 
-// Add this function to copy the Bun binary
-async function copyBunBinary() {
-	console.log('checking bun binary for tauri...');
-
-	let bunSrc, bunDest1, bunDest2;
-	if (platform === 'windows') {
-		// Get and log npm global prefix
-		let npmGlobalPrefix = null;
-		try {
-			npmGlobalPrefix = (await $`npm config get prefix`.text()).trim();
-			console.log('npm global prefix:', npmGlobalPrefix);
-		} catch (error) {
-			console.log('failed to get npm global prefix:', error.message);
-		}
-
-		// Try to find bun location using system commands
-		let bunPathFromSystem;
-		try {
-			bunPathFromSystem = (await $`where.exe bun`.text()).trim().split('\n')[0];
-		} catch {
-			try {
-				bunPathFromSystem = (await $`which bun`.text()).trim();
-			} catch {
-				console.log('could not find bun using where.exe or which');
-			}
-		}
-
-		if (bunPathFromSystem) {
-			console.log('found bun using system command at:', bunPathFromSystem);
-		}
-
-		// Start with basic paths that don't depend on npmGlobalPrefix
-		const possibleBunPaths = [
-			// Add system-found path if it exists
-			bunPathFromSystem,
-			// Bun's default installer location
-			path.join(os.homedir(), '.bun', 'bin', 'bun.exe'),
-			// AppData paths
-			path.join(os.homedir(), 'AppData', 'Local', 'bun', 'bun.exe'),
-			// Direct paths
-			'C:\\Program Files\\bun\\bun.exe',
-			'C:\\Program Files (x86)\\bun\\bun.exe',
-			// System path
-			'bun.exe'
-		].filter(Boolean);
-
-		// Add npm paths only if npmGlobalPrefix was successfully retrieved
-		if (npmGlobalPrefix) {
-			possibleBunPaths.push(
-				path.join(npmGlobalPrefix, 'node_modules', 'bun', 'bin', 'bun.exe'),
-				path.join(npmGlobalPrefix, 'bun.exe'),
-				path.join(npmGlobalPrefix, 'bin', 'bun.exe')
-			);
-		}
-
-		console.log('searching bun in these locations:');
-		possibleBunPaths.forEach(p => console.log('- ' + p));
-
-		bunSrc = null;
-		for (const possiblePath of possibleBunPaths) {
-			try {
-				await fs.access(possiblePath);
-				console.log('found bun at:', possiblePath);
-				bunSrc = possiblePath;
-				break;
-			} catch {
-				continue;
-			}
-		}
-
-		if (!bunSrc) {
-			throw new Error('Could not find bun.exe in any expected location. Please check if bun is installed correctly');
-		}
-
-		// Tauri externalBin looks for bun-{target_triple}; on Windows arm64 → aarch64-pc-windows-msvc, x64 → x86_64-pc-windows-msvc
-		const bunTripleSuffix = winArch === 'arm64' ? 'aarch64-pc-windows-msvc' : 'x86_64-pc-windows-msvc'
-		bunDest1 = path.join(cwd, `bun-${bunTripleSuffix}.exe`)
-		console.log('copying bun from:', bunSrc);
-		console.log('copying bun to:', bunDest1);
-	} else if (platform === 'linux') {
-		bunDest1 = path.join(cwd, 'bun-x86_64-unknown-linux-gnu');
-
-		if (await fs.exists(bunDest1)) {
-			console.log('bun binary already exists for tauri.');
-			return;
-		}
-
-		if (process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true') {
-			const systemBun = await findOnPath('bun');
-			if (!systemBun) {
-				throw new Error('CI expected bun on PATH, but command lookup failed');
-			}
-			console.log(`using CI bun binary for tauri sidecar: ${systemBun}`);
-			await copyFile(systemBun, bunDest1);
-			return;
-		}
-
-		// Download the baseline bun variant for broader glibc compatibility.
-		// Use npm's tarball mirror because GitHub release assets can 504.
-		const bunVersion = '1.3.10';
-		const baselineUrl = `https://registry.npmjs.org/@oven/bun-linux-x64-baseline/-/bun-linux-x64-baseline-${bunVersion}.tgz`;
-		console.log(`downloading bun baseline v${bunVersion} for linux...`);
-		const tmpArchive = path.join(cwd, 'bun-baseline.tgz');
-		const tmpDir = path.join(cwd, 'bun-baseline-tmp');
-		try {
-			await downloadFile(baselineUrl, tmpArchive, { retries: 10 });
-			await fs.rm(tmpDir, { recursive: true, force: true });
-			await fs.mkdir(tmpDir, { recursive: true });
-			await $`tar -xzf ${tmpArchive} -C ${tmpDir}`;
-			const extractedBun = path.join(tmpDir, 'package', 'bin', 'bun');
-			await copyFile(extractedBun, bunDest1);
-			console.log(`bun baseline binary installed to ${bunDest1}`);
-			// cleanup
-			await fs.rm(tmpArchive, { force: true });
-			await fs.rm(tmpDir, { recursive: true, force: true });
-		} catch (error) {
-			console.error('failed to download bun baseline:', error);
-			const systemBun = await findOnPath('bun');
-			if (systemBun) {
-				console.warn(`falling back to system bun at ${systemBun}`);
-				await copyFile(systemBun, bunDest1);
-				await fs.rm(tmpArchive, { force: true });
-				await fs.rm(tmpDir, { recursive: true, force: true });
-				return;
-			}
-			process.exit(1);
-		}
-		return;
-	} else if (platform === 'macos') {
-		bunDest1 = path.join(cwd, 'bun-aarch64-apple-darwin');
-		bunDest2 = path.join(cwd, 'bun-x86_64-apple-darwin');
-
-		// Always download arch-specific bun binaries for macOS targets. We
-		// can't trust the host's bun (the x86_64 build runs on an arm64
-		// macos-26 runner, so copying systemBun bundled an arm64 binary into
-		// the Intel app — surfaced as Pi-install "Bad CPU type in executable
-		// (os error 86)" on Intel Macs).
-		const bunVersion = '1.3.10';
-		const releaseTarget = process.env.SCREENPIPE_RELEASE_TARGET;
-
-		const archMap = [
-			{ target: 'aarch64-apple-darwin', url: `https://github.com/oven-sh/bun/releases/download/bun-v${bunVersion}/bun-darwin-aarch64.zip`, dest: bunDest1, label: 'aarch64' },
-			{ target: 'x86_64-apple-darwin',  url: `https://github.com/oven-sh/bun/releases/download/bun-v${bunVersion}/bun-darwin-x64.zip`,     dest: bunDest2, label: 'x64' },
-		];
-
-		// In CI we set SCREENPIPE_RELEASE_TARGET per-matrix-entry and only need
-		// that one sidecar. Locally (no env), download both so either-arch dev
-		// builds work without re-running this script.
-		const wanted = releaseTarget
-			? archMap.filter((e) => e.target === releaseTarget)
-			: archMap;
-
-		if (wanted.length === 0) {
-			throw new Error(`unknown SCREENPIPE_RELEASE_TARGET for macOS: ${releaseTarget}`);
-		}
-
-		for (const { url, dest, label } of wanted) {
-			if (await fs.exists(dest)) {
-				console.log(`bun ${label} binary already exists, skipping download.`);
-				continue;
-			}
-			console.log(`downloading bun v${bunVersion} for macOS ${label}...`);
-			const tmpZip = path.join(cwd, `bun-darwin-${label}.zip`);
-			const tmpDir = path.join(cwd, `bun-darwin-${label}-tmp`);
-			try {
-				await downloadFile(url, tmpZip, { retries: 10, timeoutMs: 120000 });
-				await $`unzip -o ${tmpZip} -d ${tmpDir}`;
-				// The zip contains a folder like bun-darwin-aarch64/bun or bun-darwin-x64/bun
-				const entries = await fs.readdir(tmpDir);
-				const extractedBun = path.join(tmpDir, entries[0], 'bun');
-				await copyFile(extractedBun, dest);
-				console.log(`bun ${label} binary installed to ${dest}`);
-				await fs.rm(tmpZip, { force: true });
-				await fs.rm(tmpDir, { recursive: true, force: true });
-			} catch (error) {
-				console.error(`failed to download bun ${label}:`, error);
-				process.exit(1);
-			}
-		}
-		return;
-	}
-
-	if (await fs.exists(bunDest1)) {
-		console.log('bun binary already exists for tauri.');
-		return;
-	}
-
-	try {
-		await fs.access(bunSrc);
-		await copyFile(bunSrc, bunDest1);
-		console.log(`bun binary copied successfully from ${bunSrc} to ${bunDest1}`);
-	} catch (error) {
-		console.error('failed to copy bun binary:', error);
-		console.error('source path:', bunSrc);
-		process.exit(1);
-	}
-}
-
-
 // Helper function to copy file and set permissions
 async function copyFile(src, dest) {
 	await fs.copyFile(src, dest);
@@ -303,8 +104,7 @@ async function copySystemBinary(binaryName, destination) {
 	console.log(`using system ${binaryName}: ${source} -> ${destination}`);
 }
 
-// Regression guard for 9a68ae9de — static layer. Covers every macOS sidecar,
-// not just ffmpeg/ffprobe (bun + ui_monitor have the same dyld-fragility risk).
+// Regression guard for 9a68ae9de — static layer. Covers every macOS sidecar.
 // Two checks per binary:
 //   1. arch-mismatch: filename suffix must match the actual Mach-O arch. A
 //      mislabeled binary (e.g. x86_64 bytes shipped as `*-aarch64-apple-darwin`)
@@ -795,10 +595,6 @@ if (process.env.GITHUB_ENV) {
 		await fs.appendFile(process.env.GITHUB_ENV, openblas)
 	}
 }
-
-
-// Near the end of the script, call these functions
-await copyBunBinary();
 
 // --dev or --build
 const action = process.argv?.[2]
