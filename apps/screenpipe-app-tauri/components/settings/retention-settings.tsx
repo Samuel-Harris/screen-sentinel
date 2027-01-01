@@ -250,11 +250,8 @@ export function RetentionSettings() {
         throw new Error(err.error || `request failed (${res.status})`);
       }
       const r = await res.json();
-      const total =
-        (r.frames_deleted || 0) +
-        (r.audio_transcriptions_deleted || 0) +
-        (r.ui_events_deleted || 0);
-      const files = (r.video_files_deleted || 0) + (r.audio_files_deleted || 0);
+      const total = (r.frames_deleted || 0) + (r.ui_events_deleted || 0);
+      const files = r.video_files_deleted || 0;
       toast({
         title: `deleted last ${minutes} min`,
         description: `${total.toLocaleString()} records, ${files} files removed from disk`,
@@ -303,7 +300,7 @@ export function RetentionSettings() {
               <p className="text-sm font-medium">erase recent activity</p>
               <p className="text-xs text-muted-foreground">
                 wipe the last few minutes if something was captured by
-                mistake. removes clips, audio, transcripts, and ocr. asks
+                mistake. removes clips, screen text, and input events. asks
                 first.
               </p>
             </div>
@@ -341,7 +338,7 @@ export function RetentionSettings() {
             {effective === "off"
               ? "currently: keeping everything forever."
               : effective === "media"
-                ? `currently: dropping video + audio older than ${retentionDays} days, text stays searchable.`
+                ? `currently: dropping video older than ${retentionDays} days, text stays searchable.`
                 : `currently: deleting everything older than ${retentionDays} days.`}
           </p>
 
@@ -358,8 +355,8 @@ export function RetentionSettings() {
               checked={effective === "media"}
               recommended
               icon={<Film className="h-4 w-4" />}
-              title="drop video + audio, keep text"
-              body="reclaims mp4/wav/jpeg files. transcripts, ocr, and app history stay searchable. you won't be able to replay clips past the cutoff."
+              title="drop video, keep text"
+              body="reclaims mp4/jpeg files. screen text and app history stay searchable. you won't be able to replay clips past the cutoff."
               onClick={() => handleSelectMode("media")}
             />
             <ModeRow
@@ -450,9 +447,9 @@ export function RetentionSettings() {
               delete the last {pendingRecent} minutes?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              this permanently removes every screen recording, audio segment,
-              transcription, and ocr capture from the last {pendingRecent}{" "}
-              minutes. files are also deleted from disk. this cannot be undone.
+              this permanently removes every screen recording, all screen text,
+              and all input events from the last {pendingRecent} minutes. files
+              are also deleted from disk. this cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -484,16 +481,16 @@ export function RetentionSettings() {
             <AlertDialogDescription>
               {pendingMode === "media" ? (
                 <>
-                  every day, screenpipe will delete video and audio files older
-                  than {retentionDays} days. transcripts, ocr text, and your
-                  app/window timeline stay searchable.
+                  every day, screenpipe will delete video files older than{" "}
+                  {retentionDays} days. screen text and your app/window timeline
+                  stay searchable.
                 </>
               ) : (
                 <>
                   every day, screenpipe will permanently delete <em>all</em>{" "}
-                  data older than {retentionDays} days — recordings,
-                  transcripts, ocr, ui events. search won't find anything past
-                  that. this cannot be undone.
+                  data older than {retentionDays} days — recordings, screen
+                  text, input events. search won't find anything past that. this
+                  cannot be undone.
                 </>
               )}
               <span className="block mt-3 text-xs">

@@ -144,7 +144,7 @@ fn native_notif_action_callback_inner(json_ptr: *const std::os::raw::c_char) {
         return;
     }
 
-    // Everything else (api, mute, dismiss, auto_dismiss, legacy string
+    // Everything else (api, dismiss, auto_dismiss, legacy string
     // actions) still goes to the JS handler.
     let _ = app.emit("native-notification-action", &json);
 }
@@ -2367,38 +2367,6 @@ pub async fn open_note_path(path: String) -> Result<(), String> {
         } else {
             Err(format!("failed to open note path: {}", path))
         }
-    }
-}
-
-#[tauri::command]
-#[specta::specta]
-pub fn open_windows_shell_target(target: String) -> Result<(), String> {
-    #[cfg(target_os = "windows")]
-    {
-        use std::os::windows::process::CommandExt;
-        use std::process::Command;
-
-        let mut cmd = Command::new("cmd");
-        cmd.args(["/C", "start", "", &target])
-            .creation_flags(0x08000000); // CREATE_NO_WINDOW
-
-        match cmd.status() {
-            Ok(status) if status.success() => Ok(()),
-            Ok(status) => Err(format!(
-                "failed to open Windows shell target {}: {}",
-                target, status
-            )),
-            Err(e) => Err(format!(
-                "failed to open Windows shell target {}: {}",
-                target, e
-            )),
-        }
-    }
-
-    #[cfg(not(target_os = "windows"))]
-    {
-        let _ = target;
-        Err("Windows shell targets are only supported on Windows".to_string())
     }
 }
 

@@ -5,18 +5,6 @@
   "windows": [
     "*"
   ],
-  "remote": {
-    "urls": [
-      "http://localhost:*",
-      "https://api.openai.com/*",
-      "https://*.openai.com/*",
-      "https://api.screenpipe.com/*",
-      "https://api.screenpi.pe/*",
-      "https://*.anthropic.com/*",
-      "https://*.ollama.ai/*",
-      "https://*"
-    ]
-  },
   "permissions": [
     "core:event:allow-listen",
     "core:event:default",
@@ -155,118 +143,10 @@
         {
           "path": "$RESOURCE/.screenpipe/**",
           "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.cursor",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.cursor/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.codex",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.codex/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/Library/Application Support/Claude",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/Library/Application Support/Claude/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$APPDATA/Claude",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$APPDATA/Claude/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Roaming/Claude",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Roaming/Claude/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Local/Packages/Claude_pzs8sxrjxfjjc/LocalCache/Roaming/Claude/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$APPDATA/Obsidian",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$APPDATA/Obsidian/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Roaming/Obsidian",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/AppData/Roaming/Obsidian/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/Library/Application Support/obsidian",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/Library/Application Support/obsidian/**",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.config/obsidian",
-          "requireLiteralLeadingDot": false
-        },
-        {
-          "path": "$HOME/.config/obsidian/**",
-          "requireLiteralLeadingDot": false
-        }
-      ]
-    },
-    {
-      "identifier": "shell:allow-execute",
-      "allow": [
-        {
-          "name": "exec-sh",
-          "cmd": "sh",
-          "args": [
-            "-c",
-            {
-              "validator": "\\S+"
-            }
-          ],
-          "sidecar": false
-        }
-      ]
-    },
-    {
-      "identifier": "shell:allow-execute",
-      "allow": [
-        {
-          "name": "screenpipe",
-          "cmd": "screenpipe",
-          "args": true,
-          "sidecar": true
         }
       ]
     },
     "cli:default",
-    "shell:allow-spawn",
     "permission-flow:default",
     "dialog:default",
     "updater:default",
@@ -329,28 +209,6 @@
         }
       ]
     },
-    "opener:default",
-    {
-      "identifier": "shell:allow-execute",
-      "allow": [
-        {
-          "name": "open",
-          "cmd": "open",
-          "args": true,
-          "sidecar": false
-        }
-      ]
-    },
-    {
-      "identifier": "shell:allow-execute",
-      "allow": [
-        {
-          "name": "cmd",
-          "cmd": "cmd",
-          "args": true,
-          "sidecar": false
-        }
-      ]
-    }
+    "opener:default"
   ]
 }

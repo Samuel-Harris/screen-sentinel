@@ -27,7 +27,6 @@ import {
   Pencil,
   ChevronDown,
   ChevronUp,
-  AlertCircle,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { MemoizedReactMarkdown } from "@/components/markdown";
@@ -268,28 +267,6 @@ export function MemoriesSection() {
     fetchPage(0, false);
   }, [sortField, sortDir]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Separate state for the newest memory timestamp — used only for the stale warning.
-  // Kept outside fetchPage so the background poll can update it without resetting the list.
-  const [newestCreatedAt, setNewestCreatedAt] = useState<string | null>(null);
-  const [bgTotal, setBgTotal] = useState<number | null>(null);
-
-  // Silent background check every 30s — fetches only 1 record to detect new memories.
-  // Updates the stale-warning state without touching the displayed list or showing a spinner.
-  useEffect(() => {
-    const check = async () => {
-      try {
-        const res = await localFetch("/memories?limit=1&order_by=created_at&order_dir=desc");
-        if (!res.ok) return;
-        const data: MemoryListResponse = await res.json();
-        setBgTotal(data.pagination.total);
-        if (data.data[0]) setNewestCreatedAt(data.data[0].created_at);
-      } catch {}
-    };
-    check();
-    const id = setInterval(check, 30_000);
-    return () => clearInterval(id);
-  }, []);
-
   // infinite scroll via IntersectionObserver
   useEffect(() => {
     const sentinel = sentinelRef.current;
@@ -442,37 +419,11 @@ export function MemoriesSection() {
     }
   };
 
-  // Stale warning: use the background-polled newest timestamp so it auto-clears
-  // without disrupting the displayed list.
-  const staleDays =
-    newestCreatedAt && (bgTotal ?? total) > 0
-      ? Math.floor((Date.now() - new Date(newestCreatedAt).getTime()) / 86400000)
-      : 0;
-  const isStale = staleDays >= 1;
-
   return (
     <div className="space-y-4 h-full flex flex-col">
       <p className="text-muted-foreground text-sm mb-4">
-        facts and preferences the AI has learned from your activity
+        facts and preferences saved by you or your AI agents
       </p>
-
-      {/* stale memories warning */}
-      {isStale && (
-        <div className="flex items-start gap-2 rounded-md border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-          <AlertCircle className="h-3.5 w-3.5 mt-0.5 shrink-0" />
-          <span>
-            memories haven&apos;t updated in {staleDays} day{staleDays !== 1 ? "s" : ""}.
-            check that a memory-writing pipe is installed and enabled —{" "}
-            <a
-              href="?section=pipes&tab=discover&q=memory"
-              className="underline hover:opacity-80 transition-opacity"
-            >
-              browse memory pipes
-            </a>
-            .
-          </span>
-        </div>
-      )}
 
       {/* search bar + add button */}
       <div className="flex items-center gap-2">
@@ -685,22 +636,10 @@ export function MemoriesSection() {
               : "no memories yet"}
           </p>
           {!debouncedQuery && !activeTag && (
-            <>
-              <p className="text-xs">
-                memories are automatically created by pipes that learn from your
-                screen & audio activity.
-              </p>
-              <p className="text-xs mt-3">
-                install pipes from the{" "}
-                <a
-                  href="?section=pipes&tab=discover"
-                  className="underline text-foreground hover:text-foreground/80 transition-colors"
-                >
-                  pipe store
-                </a>{" "}
-                to start building memories.
-              </p>
-            </>
+            <p className="text-xs">
+              click add to write one, or ask an AI agent connected through MCP
+              to save one.
+            </p>
           )}
         </div>
       ) : (

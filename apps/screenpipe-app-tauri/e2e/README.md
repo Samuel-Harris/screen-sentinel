@@ -126,8 +126,8 @@ This validates that every `e2e/specs/*.spec.ts` file is mapped and writes
 the static baseline report to `e2e/COVERAGE.md`. The report summarizes:
 
 - platform coverage for Windows, macOS, and Linux
-- layer coverage such as real UI E2E, local API, capture/OCR, audio/device,
-  OS integration, settings, storage/privacy, chat, pipes, and performance
+- layer coverage such as real UI E2E, local API, capture/OCR,
+  OS integration, settings, storage/privacy, and performance
 - critical feature gaps, including weak coverage where specs are conditional
   or smoke-only
 - a per-spec inventory with declared test counts, confidence, UX type, and
@@ -212,11 +212,11 @@ Saves to `e2e/videos/`.
 
 | Spec | What it tests |
 |---|---|
-| `home-window.spec.ts` | Opens Home window; clicks through Home, Timeline, Help, Settings nav items |
+| `home-window.spec.ts` | Opens Home window; clicks through Timeline, Help, Settings nav items |
 | `timeline.spec.ts` | Navigates to Timeline; seeds a capture event; verifies at least one frame renders |
-| `windows-core-recording.spec.ts` | Windows opt-in. Enables real vision recording and requires API auth, health/load, audio/device, vision, and search endpoints to stay responsive. In CI it uses `SCREENPIPE_E2E_SEED=onboarding` so hosted runners exercise OCR. When the runner exposes usable desktop frames, it also shows a foreground marker window and verifies OCR indexing/query search plus Timeline frame metadata, visible scrubber clicks, and arrow-key frame stepping; hosted runners without frames self-skip those capture-dependent assertions. |
-| `windows-system-integration.spec.ts` | Windows-only. Verifies isolated data dir, native DLL/WebView2 runtime, display/DPI topology, localhost-only API binding, process health, Defender visibility, audio service/device health, concurrent local API load, focus churn, rapid Home-window routing, Home close/reopen backend survival, and absence of Windows crash-report events during the suite |
-| `windows-user-journey.spec.ts` | Windows-only. Drives Home search button -> floating Search input -> Timeline -> Home, opens Recording settings to reveal Windows audio troubleshooting controls, starts/stops a manual Meeting note through the visible UI, opens the Shortcuts editor and cancels an open-search hotkey capture, toggles the Display shortcut-reminder overlay, clicks its visible Search, Chat, Timeline, and Hide controls, opens notification history from the bell, manages notification preferences, dismisses a notification from the visible bell UI, previews the Storage retention safety confirmation without applying destructive cleanup, and verifies the Privacy API-auth restart warning without restarting |
+| `windows-core-recording.spec.ts` | Windows opt-in. Enables real vision recording and requires API auth, health/load, vision, and search endpoints to stay responsive. In CI it uses `SCREENPIPE_E2E_SEED=onboarding` so hosted runners exercise OCR. When the runner exposes usable desktop frames, it also shows a foreground marker window and verifies OCR indexing/query search plus Timeline frame metadata, visible scrubber clicks, and arrow-key frame stepping; hosted runners without frames self-skip those capture-dependent assertions. |
+| `windows-system-integration.spec.ts` | Windows-only. Verifies isolated data dir, native DLL/WebView2 runtime, display/DPI topology, localhost-only API binding, process health, Defender visibility, concurrent local API load, focus churn, rapid Home-window routing, Home close/reopen backend survival, and absence of Windows crash-report events during the suite |
+| `windows-user-journey.spec.ts` | Windows-only. Drives Home search button -> floating Search input -> Memories -> Timeline, opens the Shortcuts editor and cancels an open-search hotkey capture, toggles the Display shortcut-reminder overlay, clicks its visible Search, Timeline, and Hide controls, opens notification history from the bell, manages notification preferences, dismisses a notification from the visible bell UI, previews the Storage retention safety confirmation without applying destructive cleanup, and verifies the Privacy API-auth restart warning without restarting |
 | `hd-recording-pipeline.spec.ts` | macOS opt-in. Starts an HD timer session via `/capture/hd/start`; asserts the controller goes active, a non-empty `hd_*.mp4` chunk is written, and OCR keeps indexing during HD (high-fps + indexing decouple, #3699/#3707) |
 | `settings-sections.spec.ts` | Navigates General → Recording → AI settings; verifies content and no crash |
 | `window-lifecycle.spec.ts` | Exercises `show_window` / `close_window` routing for Home, Search, and completed onboarding |

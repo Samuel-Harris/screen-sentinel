@@ -52,7 +52,6 @@ export const sel = {
       ? `role:Text AND name~:${name}`
       : `role:AXStaticText AND name~:${name}`,
   textField: IS_WINDOWS ? "role:Edit" : "role:AXTextField",
-  textArea: IS_WINDOWS ? "role:Edit" : "role:AXTextArea",
   button: (name: string) =>
     IS_WINDOWS
       ? `role:Button AND name~:${name}`
