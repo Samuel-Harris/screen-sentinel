@@ -58,7 +58,7 @@ async function postNotification(id: string, title: string, body: string): Promis
       id,
       title,
       body,
-      type: "pipe",
+      type: "system",
       autoDismissMs: 2_000,
     }),
   });
