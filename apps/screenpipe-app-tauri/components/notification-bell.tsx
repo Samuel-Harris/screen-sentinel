@@ -8,6 +8,7 @@ import { useState, useEffect, useCallback } from "react";
 import { Bell, ChevronRight, ChevronDown, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { notificationUrlTransform, openScreenpipeViewerLink } from "@/components/markdown";
+import { rehypeLinkRemoteImages } from "@/lib/utils/remote-images";
 import remarkGfm from "remark-gfm";
 import { commands } from "@/lib/utils/tauri";
 import {
@@ -243,6 +244,7 @@ export function NotificationBell() {
                           <div className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2 pl-4 [&_p]:inline [&_strong]:text-foreground [&_a]:underline">
                             <ReactMarkdown
                               remarkPlugins={[remarkGfm]}
+                              rehypePlugins={[rehypeLinkRemoteImages]}
                               urlTransform={notificationUrlTransform}
                               components={{
                                 a: ({ href, children }) => (
@@ -297,6 +299,7 @@ export function NotificationBell() {
                         <div className="text-[10px] text-muted-foreground leading-relaxed mb-2 [&_p]:mb-1 [&_p:last-child]:mb-0 [&_strong]:text-foreground [&_code]:bg-muted [&_code]:px-1 [&_code]:text-[9px] [&_ul]:pl-4 [&_ul]:my-0.5 [&_li]:my-0">
                           <ReactMarkdown
                             remarkPlugins={[remarkGfm]}
+                            rehypePlugins={[rehypeLinkRemoteImages]}
                             urlTransform={notificationUrlTransform}
                             components={{
                               a: ({ href, children }) => (

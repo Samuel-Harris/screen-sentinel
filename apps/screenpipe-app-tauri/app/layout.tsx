@@ -9,22 +9,12 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "@/components/ui/toaster";
 import { useEffect } from "react";
-import { FeedbackDialog } from "@/components/feedback-dialog";
 // TODO: vault lock UI disabled for now — vault is CLI-only until app UX is polished
 // import { VaultLockDialog } from "@/components/vault-lock-dialog";
 import { usePathname } from "next/navigation";
 import { commands } from "@/lib/utils/tauri";
 
 const inter = Inter({ subsets: ["latin"] });
-
-// Debounced localStorage writer
-const createDebouncer = (wait: number) => {
-  let timeout: NodeJS.Timeout;
-  return (fn: Function) => {
-    clearTimeout(timeout);
-    timeout = setTimeout(() => fn(), wait);
-  };
-};
 
 export default function RootLayout({
   children,
@@ -160,90 +150,6 @@ export default function RootLayout({
     };
     window.addEventListener("unhandledrejection", handleUnhandledRejection);
 
-    const logs: string[] = [];
-    const MAX_LOGS = 1000;
-    const originalConsole = { ...console };
-    const debouncedWrite = createDebouncer(1000);
-
-    // Belt-and-suspenders: scrub well-known secret-bearing keys before they
-    // hit localStorage. Any `console.log(settings)` (recording page, agents,
-    // OAuth flows) used to leak deepgramApiKey, aiPresets[].apiKey,
-    // openaiCompatibleApiKey, and the user's Clerk JWT into feedback bundles.
-    // Scrubbing here means future debug logs can't reintroduce the leak even
-    // if someone forgets and dumps an object containing these keys.
-    const SECRET_KEYS = new Set([
-      "apiKey",
-      "deepgramApiKey",
-      "openaiCompatibleApiKey",
-      "openrouterApiKey",
-      "anthropicApiKey",
-      "openaiApiKey",
-      "geminiApiKey",
-      "groqApiKey",
-      "elevenLabsApiKey",
-      "token",
-      "accessToken",
-      "refreshToken",
-      "idToken",
-      "secret",
-      "clientSecret",
-      "password",
-      "authorization",
-    ]);
-    const stringifyRedacted = (arg: unknown): string => {
-      if (typeof arg !== "object" || arg === null) {
-        return String(arg);
-      }
-      try {
-        return JSON.stringify(arg, (key, value) => {
-          if (
-            SECRET_KEYS.has(key) &&
-            typeof value === "string" &&
-            value.length > 0
-          ) {
-            return "[redacted]";
-          }
-          return value;
-        });
-      } catch {
-        return "[unserializable]";
-      }
-    };
-
-    ["log", "error", "warn", "info"].forEach((level) => {
-      (console[level as keyof Console] as any) = (...args: any[]) => {
-        // Call original first for performance
-        (originalConsole[level as keyof Console] as Function)(...args);
-
-        // Add to memory buffer (with secret keys scrubbed)
-        logs.push(
-          `[${level.toUpperCase()}] ${args.map(stringifyRedacted).join(" ")}`
-        );
-
-        // Trim buffer if needed
-        if (logs.length > MAX_LOGS) {
-          logs.splice(0, logs.length - MAX_LOGS);
-        }
-
-        // Debounced write to localStorage
-        debouncedWrite(() => {
-          try {
-            // localStorage can be null in Tauri WKWebView during navigation
-            if (!localStorage) return;
-            localStorage.setItem("console_logs", logs.join("\n"));
-          } catch (e) {
-            try {
-              // If localStorage is full, clear half the logs
-              logs.splice(0, logs.length / 2);
-              if (localStorage) localStorage.setItem("console_logs", logs.join("\n"));
-            } catch {
-              // localStorage unavailable, skip silently
-            }
-          }
-        });
-      };
-    });
-
     return () => {
       window.removeEventListener("focus", handleWindowFocus);
       window.removeEventListener("mousedown", handlePointerRecovery, true);
@@ -345,7 +251,6 @@ export default function RootLayout({
           {/* {!isOverlay && <VaultLockDialog />} */}
           {children}
           {!isOverlay && <Toaster />}
-          {!isOverlay && <FeedbackDialog />}
         </Providers>
       </body>
     </html>

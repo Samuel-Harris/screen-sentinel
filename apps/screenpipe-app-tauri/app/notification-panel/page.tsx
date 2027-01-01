@@ -13,6 +13,7 @@ import {
   openScreenpipeViewerLink,
   screenpipeViewerPathFromHref,
 } from "@/components/markdown";
+import { rehypeLinkRemoteImages } from "@/lib/utils/remote-images";
 import localforage from "localforage";
 import { localFetch } from "@/lib/api";
 
@@ -460,6 +461,7 @@ export default function NotificationPanelPage() {
             }}
           >
             <ReactMarkdown
+              rehypePlugins={[rehypeLinkRemoteImages]}
               urlTransform={notificationUrlTransform}
               components={{
                 a: ({ href, children }) => {

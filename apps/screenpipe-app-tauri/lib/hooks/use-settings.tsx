@@ -82,7 +82,6 @@ export type Settings = SettingsStore & {
 	ignoredUrls?: string[];
 	searchShortcut?: string;
 	lockVaultShortcut?: string;
-	/** Stored telemetry choice, and the machine id that shared logs carry. */
 	analyticsEnabled?: boolean;
 	analyticsId?: string;
 	/** Font size for the entire app UI */

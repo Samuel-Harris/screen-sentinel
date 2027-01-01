@@ -6,7 +6,7 @@
 
 import { useEffect } from "react";
 import { commands } from "@/lib/utils/tauri";
-import { useFeedbackStore } from "@/lib/stores/feedback-store";
+import { openLogsFolder } from "@/lib/utils/open-logs-folder";
 
 export default function GlobalError({
   error,
@@ -15,8 +15,6 @@ export default function GlobalError({
   error: Error & { digest?: string };
   reset: () => void;
 }) {
-  const openFeedback = useFeedbackStore((s) => s.openFeedback);
-
   useEffect(() => {
     // Explicitly extract Error fields — JSON.stringify(error) returns `{}` because
     // `message`, `stack`, `name` are non-enumerable, so the Tauri log bridge
@@ -63,10 +61,10 @@ export default function GlobalError({
             reload
           </button>
           <button
-            onClick={() => openFeedback(`App crashed: ${error.message || "unknown error"}`)}
+            onClick={openLogsFolder}
             className="px-4 py-2 bg-neutral-800 text-white rounded-md text-sm font-medium hover:bg-neutral-700 transition-colors"
           >
-            report crash
+            open logs
           </button>
         </div>
       </div>

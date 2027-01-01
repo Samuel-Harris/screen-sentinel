@@ -41,7 +41,6 @@ export function AccountSection() {
   useEffect(() => {
     const setupDeepLink = async () => {
       const unsubscribeDeepLink = await onOpenUrl(async (urls) => {
-        console.log("received deep link urls:", urls);
         for (const url of urls) {
           // eg stripe / dev flow
           if (url.includes("stripe-connect")) {

@@ -96,9 +96,11 @@ async fn handle_focus(
     State(state): State<ServerState>,
     Json(payload): Json<FocusPayload>,
 ) -> Result<Json<ApiResponse>, (StatusCode, String)> {
+    // Both fields can hold a login link with the API key, so neither is logged.
     info!(
-        "Received focus request: args={:?}, deep_link={:?}",
-        payload.args, payload.deep_link_url
+        "Received focus request: {} args, has deep link: {}",
+        payload.args.len(),
+        payload.deep_link_url.is_some()
     );
 
     show_main_window(state.app_handle.clone());

@@ -10,7 +10,7 @@ assignees: ''
 **describe the bug**
 brief description of the bug.
 
-please click the "send logs" button in the help section of the app (don't share the link here, we'll receive the logs)
+please open the log folder from the help section of the app and attach the relevant lines. read them first: logs can contain personal data and this repository is public.
 
 **system info**
 - os: [e.g. macos 10.15.7, windows 10, ubuntu 20.04]

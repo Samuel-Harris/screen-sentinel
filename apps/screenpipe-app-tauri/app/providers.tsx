@@ -12,6 +12,7 @@ import { AuthGuard } from "@/lib/auth-guard";
 import { forwardRef } from "react";
 import { NuqsAdapter } from "nuqs/adapters/next/app";
 import { commands } from "@/lib/utils/tauri";
+import { formatConsoleArgs } from "@/lib/utils/console-log-format";
 import { useUpdateListener } from "@/components/update-banner";
 import { AppEntitlementGate } from "@/components/app-entitlement-gate";
 import { DeeplinkHandler } from "@/components/deeplink-handler";
@@ -76,10 +77,7 @@ export const Providers = forwardRef<
     }
 
     function enqueue(level: string, args: unknown[]) {
-      const message = args
-        .map((a) => (typeof a === "object" ? JSON.stringify(a) : String(a)))
-        .join(" ");
-      buffer.push({ level, message });
+      buffer.push({ level, message: formatConsoleArgs(args) });
       if (buffer.length >= MAX_BUFFER) {
         if (flushTimer) clearTimeout(flushTimer);
         flushTimer = null;
