@@ -4,7 +4,6 @@
 #
 # Signs a single binary with SSL.com EV certificate via CodeSignTool.
 # Called by Tauri's signCommand for each exe/dll before NSIS packaging.
-# Used by BOTH consumer and enterprise Windows builds — same SSL.com EV cert.
 # Usage: sign-ssl.ps1 <file-path>
 
 param(

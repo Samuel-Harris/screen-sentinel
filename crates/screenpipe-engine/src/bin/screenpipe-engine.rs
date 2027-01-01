@@ -18,14 +18,9 @@ use screenpipe_core::paths;
 use screenpipe_db::DatabaseManager;
 use screenpipe_engine::{
     cli::{
-        mcp::handle_mcp_command,
-        pipe::handle_pipe_command,
-        search::handle_search_command,
-        status::handle_status_command,
-        sync::{handle_sync_command, start_sync_service},
-        team::handle_team_command,
-        vision::handle_vision_command,
-        Cli, Command, RecordArgSources,
+        mcp::handle_mcp_command, pipe::handle_pipe_command, search::handle_search_command,
+        status::handle_status_command, vision::handle_vision_command, Cli, Command,
+        RecordArgSources,
     },
     crash_log,
     high_fps_controller::HighFpsController,
@@ -259,10 +254,6 @@ async fn main() -> anyhow::Result<()> {
             handle_search_command(args).await?;
             return Ok(());
         }
-        Command::Team { ref subcommand } => {
-            handle_team_command(subcommand).await?;
-            return Ok(());
-        }
         Command::Pipe { ref subcommand } => {
             handle_pipe_command(subcommand).await?;
             return Ok(());
@@ -274,10 +265,6 @@ async fn main() -> anyhow::Result<()> {
         Command::Mcp { ref subcommand } => {
             let local_data_dir = get_base_dir(&None)?;
             handle_mcp_command(subcommand, &local_data_dir).await?;
-            return Ok(());
-        }
-        Command::Sync { ref subcommand } => {
-            handle_sync_command(subcommand).await?;
             return Ok(());
         }
         Command::Connection { ref subcommand } => {
@@ -582,22 +569,6 @@ async fn main() -> anyhow::Result<()> {
     // accessibility transitions and confirms restorations across all three.
     let _permission_monitor_handle = screenpipe_engine::permission_monitor::start();
 
-    // Start cloud sync service if enabled
-    let sync_service_handle = if record_args.enable_sync {
-        match start_sync_service(&record_args, db.clone()).await {
-            Ok(handle) => {
-                info!("cloud sync service started");
-                Some(handle)
-            }
-            Err(e) => {
-                error!("failed to start sync service: {}", e);
-                None
-            }
-        }
-    } else {
-        None
-    };
-
     let db_server = db.clone();
 
     let monitor_ids: Vec<u32> = if config.use_all_monitors || config.monitor_ids.is_empty() {
@@ -834,13 +805,6 @@ async fn main() -> anyhow::Result<()> {
         }
     }
 
-    // Attach sync handle if sync is enabled
-    let server = if let Some(ref handle) = sync_service_handle {
-        server.with_sync_handle_arc(handle.clone())
-    } else {
-        server
-    };
-
     // Initialize pipe manager
     let pipes_dir = local_data_dir.join("pipes");
     std::fs::create_dir_all(&pipes_dir).ok();
@@ -993,20 +957,6 @@ async fn main() -> anyhow::Result<()> {
         "│ included windows       │ {:<34} │",
         format_cell(&format!("{:?}", &included_windows_clone), VALUE_WIDTH)
     );
-    println!(
-        "│ cloud sync             │ {:<34} │",
-        if record_args.enable_sync {
-            "enabled"
-        } else {
-            "disabled"
-        }
-    );
-    if record_args.enable_sync {
-        println!(
-            "│ sync interval          │ {:<34} │",
-            format!("{} seconds", record_args.sync_interval_secs)
-        );
-    }
     println!(
         "│ auto-destruct pid      │ {:<34} │",
         record_args.auto_destruct_pid.unwrap_or(0)
@@ -1473,11 +1423,6 @@ async fn main() -> anyhow::Result<()> {
             if let Some(ref handle) = ui_recorder_handle {
                 info!("stopping UI event capture");
                 handle.stop();
-            }
-            // Stop sync service if running
-            if let Some(ref handle) = sync_service_handle {
-                info!("stopping sync service");
-                let _ = handle.stop().await;
             }
             let _ = shutdown_tx.send(());
         }
