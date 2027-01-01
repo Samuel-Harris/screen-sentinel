@@ -9,7 +9,6 @@ import "./globals.css";
 import { Providers } from "./providers";
 import { Toaster } from "@/components/ui/toaster";
 import { useEffect } from "react";
-import { ShortcutTracker } from "@/components/shortcut-reminder";
 import { FeedbackDialog } from "@/components/feedback-dialog";
 // TODO: vault lock UI disabled for now — vault is CLI-only until app UX is polished
 // import { VaultLockDialog } from "@/components/vault-lock-dialog";
@@ -145,12 +144,12 @@ export default function RootLayout({
 
     // Auto-reload on IndexedDB disconnect (APP-2E, 27 users on v2.0.379)
     // WKWebView's IndexedDB server can crash; the page becomes unusable.
-    // PostHog JS SDK uses IndexedDB for session replay — this is a known WebKit bug.
+    // localforage keeps its data there — this is a known WebKit bug.
     let idbReloadPending = false;
     const handleUnhandledRejection = (e: PromiseRejectionEvent) => {
       const msg = String(e.reason?.message || e.reason || "");
       if (msg.includes("Connection to Indexed Database server lost")) {
-        // Prevent the error from reaching Sentry — we handle it via reload
+        // The reload below handles this error, so keep WebKit from reporting it
         e.preventDefault();
         if (idbReloadPending) return; // debounce: only one reload
         idbReloadPending = true;
@@ -342,7 +341,6 @@ export default function RootLayout({
           {/* DeeplinkHandler is mounted in Providers (outside the entitlement
               gate) so the screenpipe:// login callback is always caught, even
               while the "sign in required" screen is showing. */}
-          {!isOverlay && <ShortcutTracker />}
           {/* TODO: vault lock UI disabled — CLI-only for now */}
           {/* {!isOverlay && <VaultLockDialog />} */}
           {children}

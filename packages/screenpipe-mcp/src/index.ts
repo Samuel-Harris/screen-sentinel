@@ -12,6 +12,7 @@ import {
   ReadResourceRequestSchema,
   Tool,
 } from "@modelcontextprotocol/sdk/types.js";
+import { execFileSync } from "child_process";
 import * as fs from "fs";
 import * as path from "path";
 import * as os from "os";
@@ -30,111 +31,18 @@ const SCREENPIPE_API = `http://localhost:${port}`;
 // Discover the local API key, in priority order:
 //
 //   1. env vars set by the launcher (Claude Desktop config, terminal, etc.)
-//   2. CLI via bundled `bun` from screenpipe.app at a deterministic absolute
-//      path. Runs `bun x screenpipe@latest auth token` → goes through the
-//      Rust CLI's `find_api_auth_key` resolver, which handles the encrypted
-//      keychain-backed secret store. This is the canonical path: same
-//      contract as `screenpipe auth token` in a terminal, no PATH needed.
-//   3. CLI via node-adjacent npx — for dev environments that have node but
-//      not the desktop app.
-//   4. CLI via PATH-based npx — last CLI fallback.
-//   5. Direct sqlite3 read of ~/.screenpipe/db.sqlite — plaintext entries
-//      only (encrypted entries need the keychain, which only the CLI can
-//      reach). Kept as a final last-resort for users who have screenpipe
-//      *data* but no working CLI install (rare). Demoted below the CLI
-//      paths because it reimplements logic that lives in `auth_key.rs` and
-//      can silently drift on storage-format changes.
+//   2. Direct sqlite3 read of ~/.screenpipe/db.sqlite. Plaintext entries only:
+//      encrypted ones need the keychain, so those users set the env var.
 //
-// If all 5 miss we log a loud stderr warning so it surfaces in the host's
+// Never fetch a CLI from a package registry here: this server must not make
+// connections off the machine.
+//
+// If both miss we log a loud stderr warning so it surfaces in the host's
 // MCP log instead of the user just seeing 403s with no explanation.
 function discoverApiKey(): string {
   const envKey = process.env.SCREENPIPE_LOCAL_API_KEY || process.env.SCREENPIPE_API_KEY;
   if (envKey) return envKey;
 
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const os = require("os");
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const path = require("path");
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const fs = require("fs");
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  const { execFileSync, execSync } = require("child_process");
-
-  const home = os.homedir();
-
-  // 2. CLI via bundled `bun` shipped with the desktop app. The Tauri
-  //    externalBin config places `bun` next to the main app exe at a
-  //    deterministic install path on each OS, so we don't need PATH —
-  //    which Claude Desktop's MCP launcher strips. The CLI's `auth
-  //    token` goes through `find_api_auth_key` and decrypts via
-  //    keychain when needed.
-  const bunCandidates: string[] =
-    process.platform === "darwin"
-      ? [
-          // Standard system-wide install
-          "/Applications/screenpipe.app/Contents/MacOS/bun",
-          // Per-user install
-          path.join(home, "Applications", "screenpipe.app", "Contents", "MacOS", "bun"),
-        ]
-      : process.platform === "win32"
-      ? [
-          // NSIS per-user (default on Windows)
-          path.join(home, "AppData", "Local", "screenpipe", "bun.exe"),
-          // Per-user under "screenpipe-app" (older builds)
-          path.join(home, "AppData", "Local", "screenpipe-app", "bun.exe"),
-          // System-wide install
-          "C:\\Program Files\\screenpipe\\bun.exe",
-        ]
-      : [
-          // Linux .deb
-          "/opt/screenpipe/bun",
-          "/usr/lib/screenpipe/bun",
-          "/usr/bin/bun",
-        ];
-  for (const bunPath of bunCandidates) {
-    if (!fs.existsSync(bunPath)) continue;
-    try {
-      const token = execFileSync(bunPath, ["x", "screenpipe@latest", "auth", "token"], {
-        timeout: 30000, // first run downloads the package; subsequent runs are cached
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "pipe"],
-      }).trim();
-      if (token && token.startsWith("sp-")) return token;
-    } catch {
-      // try next candidate
-    }
-  }
-
-  // 3. CLI via npx adjacent to the running node. Works for dev
-  //    environments without the desktop app.
-  try {
-    const npxName = process.platform === "win32" ? "npx.cmd" : "npx";
-    const npxPath = path.join(path.dirname(process.execPath), npxName);
-    if (fs.existsSync(npxPath)) {
-      const token = execFileSync(npxPath, ["screenpipe@latest", "auth", "token"], {
-        timeout: 30000,
-        encoding: "utf-8",
-        stdio: ["pipe", "pipe", "pipe"],
-      }).trim();
-      if (token && token.startsWith("sp-")) return token;
-    }
-  } catch {}
-
-  // 4. CLI via PATH-based npx. Last CLI try; works on raw shells with
-  //    npx on PATH.
-  try {
-    const token = execSync("npx screenpipe@latest auth token", {
-      timeout: 30000,
-      encoding: "utf-8",
-      stdio: ["pipe", "pipe", "pipe"],
-    }).trim();
-    if (token && token.startsWith("sp-")) return token;
-  } catch {}
-
-  // 5. Direct sqlite3 read of the secret store (last-resort). Plaintext
-  //    entries only — encrypted ones live behind the keychain, which the
-  //    CLI paths above already cover. Used when the user has screenpipe
-  //    data on disk but no working CLI install.
   const sqliteCandidates: string[] =
     process.platform === "win32"
       ? ["sqlite3.exe", "C:\\Windows\\System32\\sqlite3.exe"]
@@ -142,7 +50,7 @@ function discoverApiKey(): string {
       ? ["sqlite3", "/usr/bin/sqlite3", "/opt/homebrew/bin/sqlite3", "/usr/local/bin/sqlite3"]
       : ["sqlite3", "/usr/bin/sqlite3", "/usr/local/bin/sqlite3"];
   try {
-    const dbPath = path.join(home, ".screenpipe", "db.sqlite");
+    const dbPath = path.join(os.homedir(), ".screenpipe", "db.sqlite");
     if (fs.existsSync(dbPath)) {
       let row: string | null = null;
       for (const candidate of sqliteCandidates) {
@@ -167,24 +75,19 @@ function discoverApiKey(): string {
           if (decoded && decoded.startsWith("sp-")) return decoded;
           if (value.startsWith("sp-")) return value;
         }
-        // Encrypted — only the CLI paths above can decrypt this; we
-        // already tried them.
       }
     }
   } catch {}
 
-  // All five paths missed. Log loudly to stderr so the host's MCP
-  // panel surfaces this instead of the user seeing cryptic 403s from
-  // the screenpipe server on every tool call.
+  // Log loudly to stderr so the host's MCP panel surfaces this instead of
+  // the user seeing cryptic 403s from the screenpipe server on every tool call.
   process.stderr.write(
     [
-      "[screenpipe-mcp] could not discover SCREENPIPE_LOCAL_API_KEY from any source.",
+      "[screenpipe-mcp] no API key found.",
       "  - env vars (SCREENPIPE_LOCAL_API_KEY / SCREENPIPE_API_KEY) not set",
-      "  - bundled `bun` from screenpipe.app not found at any known install path",
-      "  - npx fallback unavailable",
-      "  - direct sqlite3 read of ~/.screenpipe/db.sqlite failed",
-      "Fix: set SCREENPIPE_LOCAL_API_KEY in your MCP launcher's env block,",
-      "or install the screenpipe desktop app (https://screenpi.pe).",
+      "  - no readable key in ~/.screenpipe/db.sqlite (missing, or encrypted)",
+      "Fix: set SCREENPIPE_LOCAL_API_KEY in your MCP launcher's env block.",
+      "Run `screenpipe auth token` in a terminal to see the key.",
       "",
     ].join("\n"),
   );
@@ -577,8 +480,7 @@ class BackendHttpError extends Error {
     if (status === 401 || status === 403) {
       hint =
         " — API key not accepted. Set SCREENPIPE_LOCAL_API_KEY in your MCP " +
-        "launcher env, or install the screenpipe desktop app so the MCP can " +
-        "discover the key automatically.";
+        "launcher env. Run `screenpipe auth token` in a terminal to see the key.";
     } else if (status === 404) {
       hint =
         " — endpoint not found. The backend may be on a different version than this MCP.";

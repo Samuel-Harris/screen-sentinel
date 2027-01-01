@@ -12,9 +12,8 @@
  *   npx screenpipe-mcp --http [...]  → Streamable HTTP MCP server
  *
  * We dispatch here — before evaluating `./index.js` — because index.ts
- * does heavy work at module-load time (API-key discovery shells out to
- * the screenpipe CLI). That work is irrelevant in HTTP mode and would
- * add multi-second startup latency for nothing.
+ * looks up the API key and connects the stdio transport at module-load
+ * time. HTTP mode needs neither.
  *
  * Background: the previous README told users to run
  * `npx screenpipe-mcp-http`, but no `screenpipe-mcp-http` *package*

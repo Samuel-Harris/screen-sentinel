@@ -9,7 +9,6 @@ import { Bell, ChevronRight, ChevronDown, X } from "lucide-react";
 import ReactMarkdown from "react-markdown";
 import { notificationUrlTransform, openScreenpipeViewerLink } from "@/components/markdown";
 import remarkGfm from "remark-gfm";
-import posthog from "posthog-js";
 import { commands } from "@/lib/utils/tauri";
 import {
   Popover,
@@ -119,7 +118,6 @@ export function NotificationBell() {
   };
 
   const clearAll = async () => {
-    posthog.capture("notification_bell_clear_all", { count: history.length });
     setHistory([]);
     try {
       await notificationFetch("/notifications", { method: "DELETE" });
@@ -127,10 +125,6 @@ export function NotificationBell() {
   };
 
   const dismissOne = async (id: string) => {
-    const entry = history.find((n) => n.id === id);
-    posthog.capture("notification_bell_dismiss", {
-      notification_type: entry?.type,
-    });
     setHistory((prev) => prev.filter((n) => n.id !== id));
     if (expandedId === id) setExpandedId(null);
     try {
@@ -155,10 +149,6 @@ export function NotificationBell() {
         setOpen(o);
         if (o) {
           void loadHistory();
-          posthog.capture("notification_bell_opened", {
-            unread_count: unreadCount,
-            total_count: history.length,
-          });
           markAllRead();
         }
       }}
@@ -226,12 +216,6 @@ export function NotificationBell() {
                     onClick={() => {
                       const willExpand = !isExpanded;
                       setExpandedId(willExpand ? entry.id : null);
-                      if (willExpand) {
-                        posthog.capture("notification_bell_expand", {
-                          notification_type: entry.type,
-                          title: entry.title,
-                        });
-                      }
                     }}
                     onKeyDown={(e) => {
                       if (e.key !== "Enter" && e.key !== " ") return;

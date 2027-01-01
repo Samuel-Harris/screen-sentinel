@@ -22,7 +22,6 @@ export default function NotificationPanelLayout({
       }}
     >
       <style>{`
-        @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&display=swap');
         html, body {
           background: transparent !important;
           margin: 0;

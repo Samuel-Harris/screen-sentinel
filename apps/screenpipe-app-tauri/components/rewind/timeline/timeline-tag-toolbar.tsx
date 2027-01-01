@@ -20,7 +20,6 @@ import {
 	AlertDialogHeader,
 	AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import posthog from "posthog-js";
 import { localFetch } from "@/lib/api";
 
 const DEFAULT_TAGS = ["deep work", "meeting", "admin", "break"];
@@ -110,11 +109,6 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 				title: "tagged",
 				description: `applied "${tag.trim()}" to ${frameIds.length} frames`,
 			});
-			posthog.capture("timeline_tag_applied", {
-				tag: tag.trim(),
-				frames_count: frameIds.length,
-				is_quick_tag: quickTags.includes(tag.trim()),
-			});
 			setCustomTag("");
 			setSelectionRange(null);
 		} catch {
@@ -134,10 +128,6 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 		setIsApplying(true);
 		try {
 			await removeTagFromFrames(frameIds, tag);
-			posthog.capture("timeline_tag_removed", {
-				tag,
-				frames_count: frameIds.length,
-			});
 		} catch {
 			toast({
 				title: "remove failed",
@@ -172,10 +162,6 @@ export function TimelineTagToolbar({ anchorRect }: TimelineTagToolbarProps) {
 			toast({
 				title: "deleted",
 				description: `removed ${data.frames_deleted} frames`,
-			});
-			posthog.capture("timeline_range_deleted", {
-				duration_ms: selectionRange.end.getTime() - selectionRange.start.getTime(),
-				frames_deleted: data.frames_deleted,
 			});
 			setSelectionRange(null);
 			setShowDeleteConfirm(false);

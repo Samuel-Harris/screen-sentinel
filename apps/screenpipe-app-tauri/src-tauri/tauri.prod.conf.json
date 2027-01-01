@@ -37,8 +37,7 @@
       "icons/screenpipe-logo-tray-black.png"
     ],
     "resources": [
-      "assets/*",
-      "mlx.metallib"
+      "assets/*"
     ],
     "macOS": {
       "entitlements": "entitlements.plist",

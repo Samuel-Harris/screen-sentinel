@@ -61,13 +61,10 @@ import { useToast } from "@/components/ui/use-toast";
 import { useHealthCheck } from "@/lib/hooks/use-health-check";
 import { localFetch } from "@/lib/api";
 import { Switch } from "@/components/ui/switch";
-import posthog from "posthog-js";
 import { Language } from "@/lib/language";
 import { listen } from "@tauri-apps/api/event";
 import { Card, CardContent } from "@/components/ui/card";
 import { useSqlAutocomplete } from "@/lib/hooks/use-sql-autocomplete";
-import * as Sentry from "@sentry/react";
-import { defaultOptions } from "tauri-plugin-sentry-api";
 import { BatterySaverSection } from "./battery-saver-section";
 import {
   validateField,
@@ -126,38 +123,6 @@ const createWindowOptions = (
     }));
 
   return [...windowOptions, ...customOptions];
-};
-
-const getFaviconUrl = (domain: string): string => {
-  return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(domain)}&sz=32`;
-};
-
-const createUrlOptions = (
-  urlItems: { name: string; count: number }[],
-  existingUrls: string[]
-) => {
-  // Sort by usage frequency (most used first)
-  const urlOptions = [...urlItems]
-    .sort((a, b) => b.count - a.count)
-    .map((item) => ({
-      value: item.name,
-      label: item.name,
-      iconUrl: getFaviconUrl(item.name),
-      icon: Globe,
-      description: `${formatCount(item.count)} visits this week`,
-    }));
-
-  // Add existing custom URLs that aren't in the suggestions
-  const customOptions = existingUrls
-    .filter((url) => !urlItems.some((item) => item.name === url))
-    .map((url) => ({
-      value: url,
-      label: url,
-      iconUrl: getFaviconUrl(url),
-      icon: Globe,
-    }));
-
-  return [...urlOptions, ...customOptions];
 };
 
 interface HdState {
@@ -542,27 +507,6 @@ export function RecordingSettings() {
     });
 
     try {
-      if (!settings.analyticsEnabled) {
-        posthog.capture("telemetry", {
-          enabled: false,
-        });
-        posthog.opt_out_capturing();
-        Sentry.close();
-        console.log("Telemetry disabled");
-      } else {
-        const isDebug = process.env.TAURI_ENV_DEBUG === "true";
-        if (!isDebug) {
-          posthog.opt_in_capturing();
-          posthog.capture("telemetry", {
-            enabled: true,
-          });
-          console.log("Telemetry enabled");
-          Sentry.init({
-            ...defaultOptions,
-          });
-        }
-      }
-
       const needsServerRestart = Object.keys(pendingChanges).some((key) =>
         SERVER_RESTART_SETTINGS.has(key as keyof SettingsStore)
       );
@@ -623,11 +567,6 @@ export function RecordingSettings() {
 
   const handlePiiRemovalChange = (checked: boolean) => {
     handleSettingsChange({ usePiiRemoval: checked }, true);
-  };
-
-  const handleAnalyticsToggle = (checked: boolean) => {
-    const newValue = checked;
-    handleSettingsChange({ analyticsEnabled: newValue }, true);
   };
 
   const handleChineseMirrorToggle = async (checked: boolean) => {

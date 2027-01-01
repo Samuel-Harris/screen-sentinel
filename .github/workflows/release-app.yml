@@ -168,29 +168,29 @@ jobs:
           - platform: ${{ needs.check_commit.outputs.macos_arm_runner || 'macos-latest' }}
             args: "--target aarch64-apple-darwin --features rfdetr-mlx,redact-onnx-coreml"
             target: aarch64-apple-darwin
-            tauri-args: "--target aarch64-apple-darwin --features rfdetr-mlx,redact-onnx-coreml,official-build"
+            tauri-args: "--target aarch64-apple-darwin --features rfdetr-mlx,redact-onnx-coreml"
             os_type: "macos"
           - platform: "macos-26"
             args: "--target x86_64-apple-darwin --features redact-onnx-coreml"
             target: x86_64-apple-darwin
-            tauri-args: "--target x86_64-apple-darwin --features redact-onnx-coreml,official-build"
+            tauri-args: "--target x86_64-apple-darwin --features redact-onnx-coreml"
             os_type: "macos"
           - platform: ${{ needs.check_commit.outputs.windows_runner || 'windows-2022' }}
             args: "--target x86_64-pc-windows-msvc"
             pre-build-args: ""
-            tauri-args: "--target x86_64-pc-windows-msvc --features official-build,redact-onnx-directml"
+            tauri-args: "--target x86_64-pc-windows-msvc --features redact-onnx-directml"
             target: x86_64-pc-windows-msvc
             os_type: "windows"
           - platform: windows-11-arm
             args: "--target aarch64-pc-windows-msvc"
             pre-build-args: ""
-            tauri-args: "--target aarch64-pc-windows-msvc --features official-build,redact-onnx-directml"
+            tauri-args: "--target aarch64-pc-windows-msvc --features redact-onnx-directml"
             target: aarch64-pc-windows-msvc
             os_type: "windows"
           - platform: "ubuntu-24.04"
             args: "--target x86_64-unknown-linux-gnu --features redact-onnx-cpu"
             target: x86_64-unknown-linux-gnu
-            tauri-args: "--target x86_64-unknown-linux-gnu --features official-build,redact-onnx-cpu"
+            tauri-args: "--target x86_64-unknown-linux-gnu --features redact-onnx-cpu"
             os_type: "linux"
 
     runs-on: ${{ matrix.platform == 'windows-desktop-test' && fromJSON('["self-hosted", "windows-desktop-test"]') || matrix.platform }}
@@ -1009,11 +1009,6 @@ jobs:
         # build-keychain dance (the `errSecInternalComponent` class — see
         # the keychain setup above) only surfaces as a notarization failure
         # much later in the workflow.
-        #
-        # The aarch64 re-sign path at "Inject mlx.metallib..." below already
-        # runs --verify after its own re-sign; this step also covers x86_64
-        # (which has no re-sign path) and protects against a regression in
-        # the initial Tauri-side sign too.
         if: matrix.os_type == 'macos'
         shell: bash
         run: |
@@ -1032,142 +1027,6 @@ jobs:
             codesign --verify --deep --strict --verbose=2 "$APP"
           done
           echo "all .app bundles pass codesign --verify --deep --strict"
-
-      - name: Inject mlx.metallib into Contents/MacOS/ + re-sign (macOS)
-        # MLX's runtime library search looks for mlx.metallib next to the
-        # binary (Contents/MacOS/), not in the app's Resources dir. Tauri's
-        # `bundle.resources` always lands in Contents/Resources/, so we have
-        # to physically copy the file into Contents/MacOS/ ourselves.
-        #
-        # This must happen BEFORE notarization. Adding files inside an already
-        # signed bundle invalidates the cdhash — that was the v2.4.133–149
-        # "screenpipe is damaged" bug, which surfaced as repeated Gatekeeper
-        # popups + the embedded server (port 3030) being killed mid-launch.
-        # The runtime symlink approach we used to do is gone (see main.rs).
-        # Now: copy + re-sign + rebuild DMG so the very first signature
-        # already covers Contents/MacOS/mlx.metallib.
-        #
-        # Only runs for the macOS aarch64 build, which is the only target
-        # that enables parakeet-mlx. Other macOS targets (x86_64) ship the
-        # metallib via bundle.resources too (because build.rs downloads it
-        # whenever the build host is aarch64), but parakeet-mlx isn't
-        # compiled in for x86_64 so MLX never tries to load it — and the
-        # disk-mount + DMG-rebuild step blew through CI runner disk space
-        # on x86_64 in v2.4.154 ("fcopyfile failed: No space left on
-        # device") for no benefit. Narrow to where it actually matters.
-        if: matrix.target == 'aarch64-apple-darwin'
-        shell: bash
-        env:
-          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
-        run: |
-          set -euo pipefail
-          TARGET="${{ matrix.target }}"
-          BUNDLE_DIR="apps/screenpipe-app-tauri/src-tauri/target/${TARGET}/release/bundle"
-          APP_DIR="${BUNDLE_DIR}/macos"
-
-          # Find the .app bundle Tauri produced
-          shopt -s nullglob
-          apps=( "${APP_DIR}"/*.app )
-          if [ ${#apps[@]} -eq 0 ]; then
-            echo "no .app to patch — skipping mlx.metallib inject"
-            exit 0
-          fi
-          APP="${apps[0]}"
-          RES_LIB="${APP}/Contents/Resources/mlx.metallib"
-
-          if [ ! -f "$RES_LIB" ]; then
-            echo "no Contents/Resources/mlx.metallib — non-mlx build, skipping"
-            exit 0
-          fi
-
-          # Empty/placeholder metallib (created by build.rs on non-aarch64 macOS,
-          # or when the GitHub release download failed) — don't bother injecting,
-          # MLX would fail anyway. Real metallib is ~84 MB.
-          SIZE=$(stat -f%z "$RES_LIB")
-          if [ "$SIZE" -lt 1000000 ]; then
-            echo "Resources/mlx.metallib is only ${SIZE} bytes (placeholder) — skipping inject"
-            exit 0
-          fi
-
-          echo "=== Injecting mlx.metallib into Contents/MacOS/ (${SIZE} bytes) ==="
-          cp "$RES_LIB" "${APP}/Contents/MacOS/mlx.metallib"
-
-          # Re-unlock the keychain before re-signing — same retry pattern the
-          # build step uses, since codesign needs the cert.
-          BUILD_KC="$HOME/Library/Keychains/build.keychain-db"
-          if [ -f "$BUILD_KC" ]; then
-            security unlock-keychain -p "build_password" "$BUILD_KC"
-            security set-keychain-settings -t 3600 "$BUILD_KC"
-          fi
-
-          # Re-sign the bundle. --deep so all inner binaries stay covered;
-          # --force so the existing signature is replaced. Same identity +
-          # entitlements + hardened-runtime flags Tauri used.
-          codesign --force --deep \
-            --sign "$APPLE_SIGNING_IDENTITY" \
-            --options runtime \
-            --entitlements apps/screenpipe-app-tauri/src-tauri/entitlements.plist \
-            --timestamp \
-            "$APP"
-
-          codesign --verify --deep --strict --verbose=2 "$APP"
-          echo "✅ ${APP##*/} re-signed with mlx.metallib in Contents/MacOS/"
-
-          # Rebuild the DMG so it ships the modified .app.
-          #
-          # The mount-and-swap approach (UDRW convert → attach → cp .app →
-          # detach → UDZO convert) blew through CI runner disk space — the
-          # ~600 MB .app gets duplicated into the mounted DMG, on top of
-          # the existing UDRW + UDZO copies (~3× peak disk usage). v2.4.154
-          # hit "fcopyfile failed: No space left on device".
-          #
-          # Cheaper: delete the original DMG to free space, then create a
-          # fresh DMG from a staging dir that contains BOTH the patched
-          # .app AND an `Applications` symlink → /Applications. The
-          # symlink is what gives users the drag-to-install affordance
-          # — without it, opening the DMG just shows the app icon with
-          # nowhere to drag it (regression: v2.4.156 shipped a bare
-          # `-srcfolder "$APP"` and dropped the Applications symlink;
-          # users opened the DMG and couldn't install).
-          DMG_DIR="${BUNDLE_DIR}/dmg"
-          dmgs=( "${DMG_DIR}"/*.dmg )
-          if [ ${#dmgs[@]} -eq 0 ]; then
-            echo "no DMG produced — skipping DMG patch"
-            exit 0
-          fi
-          DMG="${dmgs[0]}"
-          echo "=== Replacing DMG: ${DMG##*/} ==="
-          df -h "$DMG_DIR" | tail -1
-          rm -f "$DMG"
-
-          # Stage the .app alongside an Applications symlink. The
-          # symlink itself adds zero bytes to the DMG — when hdiutil
-          # walks the staging dir, the Applications target is OUTSIDE
-          # the staging root so it's preserved as a symlink (not
-          # followed, which would copy /Applications recursively).
-          # We `cp -R` rather than `mv` because the next workflow step
-          # ("Staple .app and rebuild updater tarball") needs the
-          # original .app at bundle/macos/ to staple + repackage for
-          # the Tauri auto-updater.
-          DMG_STAGE="${RUNNER_TEMP:-/tmp}/screenpipe-dmg-stage-$$"
-          mkdir -p "$DMG_STAGE"
-          cp -R "$APP" "$DMG_STAGE/"
-          ln -s /Applications "$DMG_STAGE/Applications"
-
-          hdiutil create \
-            -volname "Screenpipe" \
-            -srcfolder "$DMG_STAGE" \
-            -ov \
-            -format UDZO \
-            -imagekey zlib-level=9 \
-            "$DMG"
-
-          rm -rf "$DMG_STAGE"
-
-          # Sign the new DMG so notarization sees a clean cdhash.
-          codesign --force --sign "$APPLE_SIGNING_IDENTITY" --timestamp "$DMG"
-          codesign --verify --verbose=2 "$DMG"
-          echo "✅ ${DMG##*/} re-created + signed from patched .app (with Applications symlink)"
 
       - name: Clean up signing cert from login keychain (macOS)
         if: matrix.os_type == 'macos' && always()

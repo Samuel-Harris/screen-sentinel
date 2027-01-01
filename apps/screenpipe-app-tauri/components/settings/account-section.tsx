@@ -33,19 +33,12 @@ import { Card } from "../ui/card";
 import { onOpenUrl } from "@tauri-apps/plugin-deep-link";
 import { listen } from "@tauri-apps/api/event";
 import { ReferralCard } from "./referral-card";
-import posthog from "posthog-js";
 
 export function AccountSection() {
   const { settings, updateSettings, loadUser } = useSettings();
   const [annual, setAnnual] = useState(true);
 
   useEffect(() => {
-    if (!settings.user?.email) {
-      posthog.capture("app_login", {
-        email: settings.user?.email,
-      });
-    }
-
     const setupDeepLink = async () => {
       const unsubscribeDeepLink = await onOpenUrl(async (urls) => {
         console.log("received deep link urls:", urls);
@@ -96,7 +89,6 @@ export function AccountSection() {
       return;
     }
     if (!settings.user?.cloud_subscribed) {
-      posthog.capture("cloud_plan_selected", { plan: "pro", interval: annual ? "year" : "month" });
       try {
         // New subscription checkout ($50/mo Pro). Pass the Clerk token so the
         // session pins customer_email + metadata.user_id to this account — the

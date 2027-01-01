@@ -9,7 +9,6 @@ import { Monitor, Keyboard, Lock, Check, RefreshCw } from "lucide-react";
 import { commands } from "@/lib/utils/tauri";
 import { requestPermissionWithFlow } from "@/lib/utils/permission-flow";
 import { usePlatform } from "@/lib/hooks/use-platform";
-import posthog from "posthog-js";
 
 function PermissionRow({
   icon,
@@ -149,7 +148,6 @@ export default function PermissionRecoveryPage() {
   }, [permissions, isMacOS]);
 
   const handleFix = async (permission: Parameters<typeof commands.requestPermission>[0]) => {
-    posthog.capture("permission_recovery_manual_fix", { permission });
     try {
       if (permission === "screenRecording" || permission === "accessibility") {
         await requestPermissionWithFlow(permission);
@@ -161,7 +159,6 @@ export default function PermissionRecoveryPage() {
   };
 
   const handleFixKeychain = async () => {
-    posthog.capture("permission_recovery_manual_fix", { permission: "keychain" });
     try { await commands.enableKeychainEncryption(); } catch {}
     await checkKeychain();
   };

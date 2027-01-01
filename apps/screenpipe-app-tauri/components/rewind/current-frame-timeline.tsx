@@ -28,7 +28,6 @@ interface CurrentFrameTimelineProps {
 	canNavigatePrev?: boolean;
 	canNavigateNext?: boolean;
 	onFrameUnavailable?: () => void;
-	onFrameLoadError?: () => void;
 	onUrlsDetected?: (urls: DetectedUrl[]) => void;
 	/** all unique device_ids seen in this session (e.g. ["monitor_1", "monitor_4"]) */
 	allDeviceIds?: string[];
@@ -77,7 +76,6 @@ export const CurrentFrameTimeline: FC<CurrentFrameTimelineProps> = ({
 	canNavigatePrev = true,
 	canNavigateNext = true,
 	onFrameUnavailable,
-	onFrameLoadError,
 	onUrlsDetected,
 	allDeviceIds,
 	searchNavFrame,
@@ -123,7 +121,6 @@ export const CurrentFrameTimeline: FC<CurrentFrameTimelineProps> = ({
 		searchNavFrame,
 		onSearchNavComplete,
 		onFrameUnavailable,
-		onFrameLoadError,
 		videoRef,
 		isPlaying,
 		playbackSpeed,

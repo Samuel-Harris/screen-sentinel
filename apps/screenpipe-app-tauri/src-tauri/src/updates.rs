@@ -107,11 +107,9 @@ fn get_target_arch() -> &'static str {
     }
 }
 
-/// Check if this is a source/community build (not an official release)
-/// Official releases are built with --features official-build in GitHub Actions
+/// True unless the build enables `official-build`. No release does: the update
+/// server belongs to upstream, so an update would replace this app with theirs.
 pub fn is_source_build(_app: &tauri::AppHandle) -> bool {
-    // The official-build feature is only enabled during CI releases
-    // Source builds will not have this feature enabled
     !cfg!(feature = "official-build")
 }
 

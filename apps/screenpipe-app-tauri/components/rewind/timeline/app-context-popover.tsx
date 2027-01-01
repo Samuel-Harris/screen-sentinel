@@ -6,7 +6,6 @@ import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { StreamTimeSeriesResponse } from "@/components/rewind/timeline";
 import { Copy, Search, X, Globe, AppWindow, Mic, Clock, MousePointerClick } from "lucide-react";
-import { extractDomain, FaviconImg } from "./favicon-utils";
 import { format } from "date-fns";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import { commands } from "@/lib/utils/tauri";
@@ -303,7 +302,6 @@ export function AppContextPopover({
 						</div>
 						<div className="pl-4 space-y-0.5">
 							{data.topUrls.map((u, i) => {
-								const domain = extractDomain(u.url);
 								// browser_url from screenpipe often lacks a protocol (e.g. "github.com/foo");
 								// openUrl rejects such inputs silently, so normalize before opening.
 								const openableUrl = u.url.includes("://") ? u.url : `https://${u.url}`;
@@ -319,11 +317,7 @@ export function AppContextPopover({
 											});
 										}}
 									>
-										{domain ? (
-											<FaviconImg domain={domain} size={12} className="w-3 h-3 rounded-sm flex-shrink-0" />
-										) : (
-											<Globe className="w-2.5 h-2.5 flex-shrink-0" />
-										)}
+										<Globe className="w-2.5 h-2.5 flex-shrink-0" />
 										<span className="truncate">{u.url.replace(/^https?:\/\/(www\.)?/, "")}</span>
 									</button>
 								);

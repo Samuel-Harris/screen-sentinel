@@ -10,7 +10,6 @@ edition = { workspace = true }
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 which = "6.0.1"
-ffmpeg-sidecar = { git = "https://github.com/nathanbabcock/ffmpeg-sidecar", rev = "b0f48a514235d1278d860f4a0af66aa9d6e1618d" }
 log = "0.4.17"
 anyhow = "1.0.86"
 
@@ -27,6 +26,9 @@ dirs = "5.0.0"
 clap = { version = "4.5.20", features = ["derive"] }
 
 once_cell = "1.19.0"
+
+[dev-dependencies]
+tempfile = "3"
 
 [features]
 default = ["security"]

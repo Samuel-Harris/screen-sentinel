@@ -18,6 +18,23 @@ async fn setup_test_env() -> Result<()> {
     Ok(())
 }
 
+#[tokio::test]
+async fn extracts_every_frame_of_a_slow_video() {
+    let dir = tempfile::tempdir().unwrap();
+    let video = dir.path().join("video.mp4");
+    let ffmpeg = screenpipe_core::find_ffmpeg_path().unwrap();
+    let made = std::process::Command::new(ffmpeg)
+        .args(["-f", "lavfi", "-i", "testsrc=size=64x64:rate=5:duration=2"])
+        .args(["-pix_fmt", "yuv420p"])
+        .arg(&video)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{made:?}");
+
+    let frames = extract_frames_from_video(&video, None).await.unwrap();
+    assert_eq!(frames.len(), 10);
+}
+
 async fn create_test_video() -> Result<PathBuf> {
     let screenpipe_dir = paths::default_screenpipe_data_dir().join("data");
 

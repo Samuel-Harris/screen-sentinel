@@ -285,8 +285,8 @@ async fn extract_chunk_frames_batch(
         "-vf",
         &vf,
         // passthrough: write exactly the frames `select` kept, no CFR dup/drop.
-        "-vsync",
-        "0",
+        "-fps_mode",
+        "passthrough",
         "-c:v",
         "png",
         out_pattern.to_str().unwrap(),
@@ -364,7 +364,7 @@ async fn encode_video(ffmpeg_path: &Path, concat_path: &Path, output_path: &Path
         "veryfast",
         "-crf",
         "23",
-        "-vsync",
+        "-fps_mode",
         "vfr",
         "-movflags",
         "+faststart",
@@ -497,5 +497,65 @@ mod tests {
             .filter_map(|l| l.strip_prefix("duration ").map(|d| d.parse().unwrap()))
             .collect();
         assert!(durations[0] >= MIN_FRAME_DURATION_SECS);
+    }
+
+    /// Every option passed to ffmpeg must exist in the installed version.
+    #[tokio::test]
+    async fn exports_snapshots_and_reads_the_exact_frames_back() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = DatabaseManager::new("sqlite::memory:", Default::default())
+            .await
+            .unwrap();
+        let start = parse_ts("2026-05-28T18:00:00Z").unwrap();
+        for (seconds, shade) in [(0, 0), (2, 120), (4, 240)] {
+            let picture = dir.path().join(format!("{shade}.png"));
+            image::GrayImage::from_pixel(64, 64, image::Luma([shade]))
+                .save(&picture)
+                .unwrap();
+            db.insert_snapshot_frame_with_ocr(
+                "monitor_1",
+                start + chrono::Duration::seconds(seconds),
+                picture.to_str().unwrap(),
+                None,
+                None,
+                None,
+                None,
+                true,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        }
+
+        let video = dir.path().join("out.mp4");
+        let end = start + chrono::Duration::seconds(6);
+        let summary = export_range_to_mp4(&db, start, end, &video).await.unwrap();
+        assert_eq!(summary.frame_count, 3);
+
+        let pattern = dir.path().join("read_%05d.png");
+        extract_chunk_frames_batch(
+            &find_ffmpeg_path().unwrap(),
+            video.to_str().unwrap(),
+            &[0, 2],
+            64,
+            64,
+            &pattern,
+        )
+        .await
+        .unwrap();
+        let shades: Vec<u8> = (1..)
+            .map(|n| dir.path().join(format!("read_{n:05}.png")))
+            .take_while(|path| path.exists())
+            .map(|path| image::open(path).unwrap().to_luma8()[(32, 32)][0])
+            .collect();
+        assert_eq!(shades.len(), 2, "{shades:?}");
+        assert!(shades[0] < 20 && shades[1] > 220, "{shades:?}");
     }
 }
