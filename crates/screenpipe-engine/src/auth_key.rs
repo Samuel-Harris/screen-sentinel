@@ -202,10 +202,8 @@ pub async fn find_api_auth_key() -> Option<String> {
             return Some(k);
         }
     }
-    // Tauri sidecar processes (pi-agent shelling into bash) inherit the
-    // app's env under different names. Honor those too — without this the
-    // agent's `connection list` couldn't authenticate even though the key
-    // was right there.
+    // The MCP server reads its key from SCREENPIPE_LOCAL_API_KEY, so one variable
+    // configures both it and the CLI.
     for var in ["SCREENPIPE_LOCAL_API_KEY", "SCREENPIPE_API_AUTH_KEY"] {
         if let Ok(k) = std::env::var(var) {
             if !k.is_empty() {

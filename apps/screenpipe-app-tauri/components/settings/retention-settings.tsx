@@ -243,7 +243,6 @@ export function RetentionSettings() {
         body: JSON.stringify({
           start: start.toISOString(),
           end: end.toISOString(),
-          local_only: true,
         }),
       });
       if (!res.ok) {
