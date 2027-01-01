@@ -547,8 +547,6 @@ jobs:
       - name: Run pre_build.js
         run: bun ./scripts/pre_build.js ${{ matrix.pre-build-args }}
         working-directory: ${{ github.workspace }}/apps/screenpipe-app-tauri
-        env:
-          SCREENPIPE_RELEASE_TARGET: ${{ matrix.target }}
 
       - name: Use production config for release
         shell: bash
@@ -928,7 +926,6 @@ jobs:
           # (CI=true causes hdiutil to skip the background/icon layout stage)
           # See: https://github.com/tauri-apps/tauri-action/issues/740
           CI: false
-          SCREENPIPE_RELEASE_TARGET: ${{ matrix.target }}
           # Fix std::filesystem availability - requires macOS 10.15+
           # whisper.cpp ggml uses std::filesystem::path which needs 10.15
           # All these vars needed to ensure cmake picks up the deployment target
