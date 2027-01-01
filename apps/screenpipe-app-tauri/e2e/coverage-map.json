@@ -75,12 +75,6 @@
       "layers": ["real-ui-e2e"]
     },
     {
-      "id": "pipes",
-      "label": "Pipes discover, install, and play",
-      "platforms": ["windows", "macos", "linux"],
-      "layers": ["pipes"]
-    },
-    {
       "id": "tray-search",
       "label": "Tray/search window behavior",
       "platforms": ["windows", "macos", "linux"],
@@ -145,16 +139,6 @@
       "confidence": "strong",
       "ux": "mixed",
       "notes": "Home webview, routing, reload, focus, resize, and storage stability."
-    },
-    {
-      "spec": "audio-fallback.spec.ts",
-      "platforms": ["macos"],
-      "layers": ["audio-device", "settings", "notifications"],
-      "features": ["audio-device-health", "settings-recording", "notifications"],
-      "criticality": "medium",
-      "confidence": "conditional",
-      "ux": "real-user-flow",
-      "notes": "Opt-in macOS cloud audio fallback seed."
     },
     {
       "spec": "focus-server.spec.ts",
@@ -275,16 +259,6 @@
       "confidence": "conditional",
       "ux": "real-user-flow",
       "notes": "macOS-only recovery window for missing TCC permissions."
-    },
-    {
-      "spec": "pipes.spec.ts",
-      "platforms": ["windows", "macos", "linux"],
-      "layers": ["pipes", "real-ui-e2e", "local-api"],
-      "features": ["pipes"],
-      "criticality": "high",
-      "confidence": "strong",
-      "ux": "real-user-flow",
-      "notes": "Pipes discover, install failure, connection modal, install, list, and play."
     },
     {
       "spec": "privacy-api-auth.spec.ts",
