@@ -142,7 +142,6 @@ fn setup_logging(local_data_dir: &PathBuf, debug: bool) -> anyhow::Result<Worker
             .add_directive("runtime=debug".parse().unwrap())
             .add_directive("info".parse().unwrap())
             .add_directive("tokenizers=error".parse().unwrap())
-            .add_directive("rusty_tesseract=error".parse().unwrap())
             // ORT (ONNX Runtime) is extremely chatty at INFO — emits hundreds
             // of "Reserving memory in BFCArena", "GraphTransformer modified",
             // "Saving initialized tensors" lines per session init. Suppress
@@ -334,6 +333,8 @@ async fn main() -> anyhow::Result<()> {
         .clone()
         .into_recording_config(local_data_dir.clone(), &record_arg_sources)
         .await?;
+
+    config.require_ocr_engine()?;
 
     // Store the guard in a variable that lives for the entire main function
     let _log_guard = Some(setup_logging(&local_data_dir, record_args.debug)?);
@@ -1006,17 +1007,14 @@ async fn main() -> anyhow::Result<()> {
     if !config.async_pii_redaction {
         info!(
             "text-PII worker skipped at startup — async_pii_redaction=false. \
-             OPF model (~2.8 GB) will NOT be downloaded or loaded. \
+             The ONNX text model (~149 MB) will NOT be downloaded or loaded. \
              Toggle via Settings → Privacy → AI PII removal."
         );
     }
     if config.async_pii_redaction {
         use screenpipe_redact::{
-            adapters::{
-                onnx::{OnnxConfig, OnnxRedactor},
-                opf::{OpfAdapter, OpfConfig},
-            },
-            pipeline::{Pipeline, PipelineConfig},
+            adapters::onnx::OnnxRedactor,
+            pipeline::Pipeline,
             worker::{Worker, WorkerConfig, ALL_TARGET_TABLES},
             Redactor, TextRedactionPolicy,
         };
@@ -1026,18 +1024,17 @@ async fn main() -> anyhow::Result<()> {
 
         // Pipeline: regex pre-pass + AI fallback. Regex catches
         // structural PII deterministically and on-device. AI step
-        // resolves to (preference order):
-        //   1. v45_phase3 ONNX (xlm-roberta-base fine-tune, INT8, ~278 MB,
-        //      9 ms p50 on CPU, CoreML on macOS / DirectML on Windows
-        //      via the redact-onnx-* CI feature). First run downloads
-        //      from huggingface.co/screenpipe/pii-redactor under
-        //      v45_phase3_onnx/. Same checkpoint the desktop app's own
-        //      worker uses, so outputs match across surfaces.
-        //   2. Legacy opf-rs (candle, OPF v6, ~74 ms p50 on Mac CPU,
-        //      ~2.8 GB) if v45 ONNX isn't compiled in or the download
-        //      fails.
-        //   3. Regex-only otherwise (still destructive — overwrites
-        //      regex-redacted text into the source columns).
+        // resolves to:
+        //   1. v45_phase5_pruned ONNX (xlm-roberta-base fine-tune, INT8,
+        //      ~149 MB, CoreML on macOS / DirectML on Windows via the
+        //      redact-onnx-* CI feature). First run downloads from
+        //      huggingface.co/screenpipe/pii-redactor. Same checkpoint
+        //      the desktop app's own worker uses, so outputs match
+        //      across surfaces.
+        //   2. Regex-only if ONNX isn't compiled in or the model fails to
+        //      load (still destructive — overwrites regex-redacted text into
+        //      the source columns). A failed download is retried instead, and
+        //      nothing is redacted until it succeeds.
         let pool = db.pool.clone();
         let labels = config.pii_redaction_labels.clone();
         tokio::spawn(async move {
@@ -1045,64 +1042,8 @@ async fn main() -> anyhow::Result<()> {
             // (default ["secret"]). The pipeline filters every adapter's
             // spans through this policy.
             let policy = TextRedactionPolicy::from_labels(&labels);
-            info!(
-                "fetching v45 phase 3 ONNX text redactor (~278 MB INT8 on first run, \
-                 cached at ~/.screenpipe/models/v45_phase3_onnx/)"
-            );
-            let pipeline = match OnnxRedactor::load_or_download(OnnxConfig::default()).await {
-                Ok(adapter) => {
-                    info!(
-                        "text-PII AI step: local v45_phase3 ONNX — same checkpoint as the \
-                         desktop app, sub-10 ms p50 on CPU"
-                    );
-                    let ai: Arc<dyn Redactor> = Arc::new(adapter);
-                    Pipeline::regex_then_ai(
-                        ai,
-                        PipelineConfig {
-                            policy: policy.clone(),
-                            ..Default::default()
-                        },
-                    )
-                }
-                Err(onnx_err) => {
-                    tracing::warn!(
-                        "couldn't load v45 phase 3 ONNX redactor ({onnx_err}); falling back \
-                         to OPF v6 candle"
-                    );
-                    info!(
-                        "fetching local OPF v6 checkpoint (~2.8 GB on first run, cached at \
-                         ~/.screenpipe/models/opf-v6/)"
-                    );
-                    match OpfAdapter::load_or_download(OpfConfig::default()).await {
-                        Ok(adapter) => {
-                            info!(
-                                "text-PII AI step: local opf-rs (candle) fallback — lazy load \
-                                 on first batch, idle-unload after 60s of no work"
-                            );
-                            // Wrap in Arc first so we can spawn the idle
-                            // unloader (which needs `Arc<Self>`) and still
-                            // hand the same Arc to the Pipeline.
-                            let adapter = Arc::new(adapter);
-                            let _unloader = Arc::clone(&adapter).spawn_idle_unloader();
-                            let ai: Arc<dyn Redactor> = adapter;
-                            Pipeline::regex_then_ai(
-                                ai,
-                                PipelineConfig {
-                                    policy: policy.clone(),
-                                    ..Default::default()
-                                },
-                            )
-                        }
-                        Err(e) => {
-                            tracing::warn!(
-                                "text-PII AI step disabled — both v45 ONNX and opf-rs \
-                                 unavailable ({e}). Worker will run regex-only."
-                            );
-                            Pipeline::regex_only_with_policy(policy.clone())
-                        }
-                    }
-                }
-            };
+            let load_model = || OnnxRedactor::load_or_download(Default::default());
+            let pipeline = Pipeline::load(policy, load_model).await;
             let pipeline_arc = Arc::new(pipeline) as Arc<dyn Redactor>;
 
             let worker_cfg = WorkerConfig {
@@ -1120,12 +1061,12 @@ async fn main() -> anyhow::Result<()> {
 
     // Image-PII reconciliation worker (issue #3185 follow-up).
     // Independent of the text worker — users can toggle either one
-    // without the other. Requires the rfdetr_v9 model present and at
-    // least one of the `onnx-*` or `mlx-mac` cargo features built.
+    // without the other. Requires one of the `onnx-*` cargo
+    // features, or `mlx-mac`. The ONNX path downloads rfdetr_v12 on first run.
     if !config.async_image_pii_redaction {
         info!(
             "image-PII worker skipped at startup — async_image_pii_redaction=false. \
-             rfdetr_v9 model (~108 MB) will NOT be downloaded or loaded. \
+             rfdetr_v12 model (~54 MB) will NOT be downloaded or loaded. \
              Toggle via Settings → Privacy → AI PII removal."
         );
     }
@@ -1160,7 +1101,7 @@ async fn main() -> anyhow::Result<()> {
                             // Lazy-load + 60 s idle-unload — frees the
                             // ~150–200 MB MLX resident footprint when the
                             // worker is paused or the reconciliation queue
-                            // has drained. Same pattern as OpfAdapter.
+                            // has drained.
                             let d = Arc::new(d);
                             let _ = Arc::clone(&d).spawn_idle_unloader();
                             detector_arc = Some(d as Arc<dyn ImageRedactor>);
@@ -1193,7 +1134,7 @@ async fn main() -> anyhow::Result<()> {
                     tracing::warn!(
                         "image-PII redaction enabled but couldn't load model; skipping: {e}. \
                          check network reachability to huggingface.co or pre-stage \
-                         rfdetr_v9.onnx at ~/.screenpipe/models/."
+                         rfdetr_v12.onnx at ~/.screenpipe/models/."
                     );
                 }
             }

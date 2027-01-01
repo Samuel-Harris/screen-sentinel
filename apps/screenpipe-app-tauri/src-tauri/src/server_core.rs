@@ -288,9 +288,8 @@ impl ServerCore {
         let redact_shutdown = Arc::new(Notify::new());
 
         if config.async_pii_redaction {
-            use screenpipe_redact::adapters::onnx::{OnnxConfig, OnnxRedactor};
-            use screenpipe_redact::adapters::opf::{OpfAdapter, OpfConfig};
-            use screenpipe_redact::pipeline::{Pipeline, PipelineConfig};
+            use screenpipe_redact::adapters::onnx::OnnxRedactor;
+            use screenpipe_redact::pipeline::Pipeline;
             use screenpipe_redact::worker::{Worker, WorkerConfig, ALL_TARGET_TABLES};
             use screenpipe_redact::Redactor;
             use screenpipe_redact::TextRedactionPolicy;
@@ -313,67 +312,16 @@ impl ServerCore {
             let labels = pii_labels.clone();
             tokio::spawn(async move {
                 let policy = TextRedactionPolicy::from_labels(&labels);
-                // Prefer the local ONNX text redactor (~278 MB INT8,
-                // sub-10 ms p50, gets CoreML on macOS / DirectML on
-                // Windows / CPU on Linux via the redact-onnx-* CI
-                // feature). Fall back to the legacy OPF candle
-                // adapter (~2.8 GB) if the ONNX feature isn't
-                // compiled in or the HF download fails. The concrete
-                // model name + version are logged once it loads, so
-                // these strings never drift on a model bump.
-                let onnx_cfg = OnnxConfig::default();
-                info!(
-                    cache_dir = %onnx_cfg.model_dir.display(),
-                    "fetching local ONNX text redactor (~278 MB INT8 on first run)"
-                );
-                let onnx_result = OnnxRedactor::load_or_download(onnx_cfg).await;
-                let pipeline = match onnx_result {
-                    Ok(adapter) => {
-                        info!(
-                            model = adapter.name(),
-                            version = adapter.version(),
-                            "starting async text-PII reconciliation worker"
-                        );
-                        let ai: Arc<dyn Redactor> = Arc::new(adapter);
-                        Pipeline::regex_then_ai(
-                            ai,
-                            PipelineConfig {
-                                policy: policy.clone(),
-                                ..Default::default()
-                            },
-                        )
-                    }
-                    Err(onnx_err) => {
-                        warn!(
-                            "couldn't load local ONNX text redactor ({onnx_err}); falling \
-                             back to OPF candle"
-                        );
-                        match OpfAdapter::load_or_download(OpfConfig::default()).await {
-                            Ok(adapter) => {
-                                info!(
-                                    model = adapter.name(),
-                                    version = adapter.version(),
-                                    "starting async text-PII reconciliation worker \
-                                     (fallback)"
-                                );
-                                let ai: Arc<dyn Redactor> = Arc::new(adapter);
-                                Pipeline::regex_then_ai(
-                                    ai,
-                                    PipelineConfig {
-                                        policy: policy.clone(),
-                                        ..Default::default()
-                                    },
-                                )
-                            }
-                            Err(e) => {
-                                warn!(
-                                    "couldn't load OPF redactor either ({e}); running \
-                                     text-PII worker in regex-only mode."
-                                );
-                                Pipeline::regex_only_with_policy(policy.clone())
-                            }
-                        }
-                    }
+                // The local ONNX text redactor (~149 MB INT8) gets CoreML
+                // on macOS / DirectML on Windows / CPU on Linux via the
+                // redact-onnx-* CI feature.
+                let load_model = || OnnxRedactor::load_or_download(Default::default());
+                // The worker listens for shutdown only once it runs, and the
+                // download can retry for hours before that.
+                let pipeline = tokio::select! {
+                    biased;
+                    _ = shutdown.notified() => return,
+                    pipeline = Pipeline::load(policy, load_model) => pipeline,
                 };
                 let pipeline_arc = Arc::new(pipeline) as Arc<dyn Redactor>;
                 let cfg = WorkerConfig {
@@ -391,7 +339,7 @@ impl ServerCore {
             use screenpipe_redact::ImageRedactor;
 
             let pool = db.pool.clone();
-            // rfdetr ONNX. First-run downloads ~108 MB
+            // rfdetr_v12 ONNX. First-run downloads ~54 MB
             // from huggingface.co/screenpipe/pii-image-redactor and
             // verifies SHA-256 before landing in ~/.screenpipe/models/.
             // The concrete model name + version are logged once it

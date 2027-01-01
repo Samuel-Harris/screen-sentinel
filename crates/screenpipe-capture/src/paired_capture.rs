@@ -21,10 +21,10 @@ use screenpipe_core::pii_removal::remove_pii;
 use screenpipe_db::DatabaseManager;
 use screenpipe_screen::snapshot_writer::SnapshotWriter;
 use std::sync::Arc;
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 use std::sync::OnceLock;
 use std::time::Instant;
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 use tokio::sync::Semaphore;
 use tracing::{debug, warn};
 
@@ -44,9 +44,9 @@ fn strip_gutter_noise(text: &str) -> String {
 
 /// Limits concurrent OCR tasks to avoid CPU spikes when multiple monitors
 /// trigger capture simultaneously.
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 static OCR_SEMAPHORE: OnceLock<Semaphore> = OnceLock::new();
-#[cfg(not(target_os = "windows"))]
+#[cfg(target_os = "macos")]
 fn ocr_semaphore() -> &'static Semaphore {
     OCR_SEMAPHORE.get_or_init(|| Semaphore::new(1))
 }
@@ -175,49 +175,22 @@ pub async fn paired_capture(
             .unwrap_or(false);
 
     // Run OCR when: no a11y text, app prefers OCR, OR a11y text is thin (hybrid)
-    let (ocr_text, ocr_text_json) = if !has_accessibility_text || a11y_is_thin {
-        // Windows native OCR is async, so call it directly (not inside spawn_blocking)
-        #[cfg(target_os = "windows")]
-        let raw = {
-            match screenpipe_screen::perform_ocr_windows(&ctx.image, &ctx.languages).await {
-                Ok((text, json, _confidence)) => (text, json),
-                Err(e) => {
-                    warn!("windows OCR failed: {}", e);
-                    (String::new(), "[]".to_string())
-                }
+    let (ocr_text, ocr_text_json, ocr_engine) = if !has_accessibility_text || a11y_is_thin {
+        #[cfg(target_os = "macos")]
+        let _permit = ocr_semaphore().acquire().await.unwrap();
+        match screenpipe_screen::run_ocr(ctx.image.clone(), ctx.languages.clone()).await {
+            // Strip editor gutter noise (see strip_gutter_noise doc). Applied to
+            // the flat text but NOT to text_json — the JSON carries per-box OCR
+            // coordinates which downstream overlay/highlight UIs need intact.
+            Ok((text, json, engine)) => (strip_gutter_noise(&text), json, format!("{engine:?}")),
+            Err(e) if e.is::<screenpipe_screen::NoOcrEngine>() => return Err(e),
+            Err(e) => {
+                warn!("OCR failed, storing the frame without OCR text: {e}");
+                (String::new(), "[]".to_string(), String::new())
             }
-        };
-        // Apple and Tesseract OCR are sync, use spawn_blocking with semaphore
-        // to limit concurrent OCR and avoid CPU spikes on multi-monitor setups.
-        #[cfg(not(target_os = "windows"))]
-        let raw = {
-            let _permit = ocr_semaphore().acquire().await.unwrap();
-            let image_for_ocr = ctx.image.clone();
-            let languages = ctx.languages.clone();
-            tokio::task::spawn_blocking(move || {
-                #[cfg(target_os = "macos")]
-                {
-                    let (text, json, _confidence) =
-                        screenpipe_screen::perform_ocr_apple(&image_for_ocr, &languages);
-                    (text, json)
-                }
-                #[cfg(not(target_os = "macos"))]
-                {
-                    let (text, json, _confidence) =
-                        screenpipe_screen::perform_ocr_tesseract(&image_for_ocr, languages);
-                    (text, json)
-                }
-            })
-            .await
-            .unwrap_or_else(|_| (String::new(), "[]".to_string()))
-        };
-
-        // Strip editor gutter noise (see strip_gutter_noise doc). Applied to
-        // the flat text but NOT to text_json — the JSON carries per-box OCR
-        // coordinates which downstream overlay/highlight UIs need intact.
-        (strip_gutter_noise(&raw.0), raw.1)
+        }
     } else {
-        (String::new(), "[]".to_string())
+        (String::new(), "[]".to_string(), String::new())
     };
 
     // --- Extract data from tree snapshot, fall back to OCR text ---
@@ -305,18 +278,11 @@ pub async fn paired_capture(
     };
 
     // Insert snapshot frame + OCR text positions in a single transaction.
-    let ocr_engine_name = if cfg!(target_os = "macos") {
-        "AppleNative"
-    } else if cfg!(target_os = "windows") {
-        "WindowsNative"
-    } else {
-        "Tesseract"
-    };
     let ocr_data = if !sanitized_ocr_text.is_empty() {
         Some((
             sanitized_ocr_text.as_str(),
             sanitized_ocr_json.as_str(),
-            ocr_engine_name,
+            ocr_engine.as_str(),
         ))
     } else {
         None
@@ -611,6 +577,11 @@ mod tests {
         Arc::new(DynamicImage::ImageRgb8(RgbImage::new(100, 100)))
     }
 
+    fn assert_no_ocr_engine(result: Result<PairedCaptureResult>) {
+        let error = result.unwrap_err();
+        assert!(error.is::<screenpipe_screen::NoOcrEngine>(), "{error}");
+    }
+
     #[tokio::test]
     async fn test_paired_capture_without_accessibility() {
         let tmp = TempDir::new().unwrap();
@@ -641,7 +612,12 @@ mod tests {
             screenshot_disabled: false,
         };
 
-        let result = paired_capture(&ctx, None).await.unwrap();
+        let result = paired_capture(&ctx, None).await;
+        if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
+            assert_no_ocr_engine(result);
+            return;
+        }
+        let result = result.unwrap();
 
         assert!(result.frame_id > 0);
         assert!(result.snapshot_path.ends_with(".jpg"));
@@ -702,7 +678,13 @@ mod tests {
             truncation_reason: screenpipe_a11y::tree::TruncationReason::None,
             max_depth_reached: 0,
         };
-        let result = paired_capture(&ctx, Some(&snap)).await.unwrap();
+        // So little text counts as thin, so OCR runs as well.
+        let result = paired_capture(&ctx, Some(&snap)).await;
+        if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
+            assert_no_ocr_engine(result);
+            return;
+        }
+        let result = result.unwrap();
 
         assert!(result.frame_id > 0);
         assert_eq!(result.text_source.as_deref(), Some("accessibility"));
@@ -760,7 +742,12 @@ mod tests {
             truncation_reason: screenpipe_a11y::tree::TruncationReason::None,
             max_depth_reached: 0,
         };
-        let result = paired_capture(&ctx, Some(&snap)).await.unwrap();
+        let result = paired_capture(&ctx, Some(&snap)).await;
+        if cfg!(not(any(target_os = "macos", target_os = "windows"))) {
+            assert_no_ocr_engine(result);
+            return;
+        }
+        let result = result.unwrap();
 
         assert!(result.frame_id > 0);
         // Empty string → treated as no text source

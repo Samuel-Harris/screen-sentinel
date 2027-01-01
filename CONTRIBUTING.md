@@ -95,7 +95,7 @@ before you begin:
 
 1. **install dependencies**:
    ```bash
-   sudo apt-get install -y g++ ffmpeg tesseract-ocr cmake libavformat-dev libavfilter-dev libavdevice-dev libssl-dev libtesseract-dev libxdo-dev libsdl2-dev libclang-dev libxtst-dev libpipewire-0.3-dev
+   sudo apt-get install -y g++ ffmpeg cmake libavformat-dev libavfilter-dev libavdevice-dev libssl-dev libxdo-dev libsdl2-dev libclang-dev libxtst-dev libpipewire-0.3-dev
    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
    source ~/.bashrc
    ```

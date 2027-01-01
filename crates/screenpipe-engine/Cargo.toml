@@ -19,7 +19,7 @@ screenpipe-events = { path = "../screenpipe-events" }
 screenpipe-screen = { path = "../screenpipe-screen" }
 screenpipe-core = { path = "../screenpipe-core", features = ["security"] }
 screenpipe-db = { path = "../screenpipe-db" }
-screenpipe-redact = { path = "../screenpipe-redact", features = ["opf-text"] }
+screenpipe-redact = { path = "../screenpipe-redact" }
 screenpipe-a11y = { path = "../screenpipe-a11y", features = ["db"] }
 screenpipe-capture = { path = "../screenpipe-capture" }
 screenpipe-config = { path = "../screenpipe-config" }
@@ -127,10 +127,9 @@ tower = { version = "0.4", features = ["util"] }
 criterion = { workspace = true }
 
 [features]
-# redact-onnx-cpu is in defaults because screenpipe-engine.rs unconditionally
-# imports `screenpipe_redact::adapters::onnx` for the async PII worker. Without
-# it, `cargo {check,clippy,build} -p screenpipe-engine` (no --features) fails
-# to compile. Mac/Win release builds layer redact-onnx-{coreml,directml} on top.
+# redact-onnx-cpu is in defaults so that a plain build loads the PII models.
+# Without it, text redaction runs the regex pass alone and image redaction does
+# not start. Mac/Win release builds layer redact-onnx-{coreml,directml} on top.
 default = ["redact-onnx-cpu"]
 heap-prof = ["dhat"]
 debug-console = ["console-subscriber"]
@@ -140,9 +139,9 @@ debug-console = ["console-subscriber"]
 # is set.
 rfdetr-mlx = ["screenpipe-redact/mlx-mac"]
 
-# v45 phase 3 text-PII redactor via ONNX Runtime. CPU baseline for
-# Linux + the foundation for the GPU EPs below. ~280 MB INT8 model
-# downloaded on first run.
+# Text (v45_phase5_pruned, ~149 MB) and image (rfdetr_v12, ~54 MB) PII
+# models via ONNX Runtime. CPU baseline for Linux + the foundation for
+# the GPU EPs below. Each model is downloaded on first run.
 redact-onnx-cpu = ["screenpipe-redact/onnx-cpu"]
 # Mac: CoreML EP on top of CPU baseline. Apple Silicon picks up Metal
 # + Neural Engine. Stock-OS dependency — no separate install.

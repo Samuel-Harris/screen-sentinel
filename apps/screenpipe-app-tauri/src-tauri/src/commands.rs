@@ -2200,7 +2200,7 @@ pub async fn rollback_to_version(
     app_handle.restart();
 }
 
-/// Perform OCR on a base64-encoded PNG image crop, using the user's configured OCR engine.
+/// Perform OCR on a base64-encoded PNG image crop, using the platform's OCR engine.
 #[tauri::command]
 #[specta::specta]
 pub async fn perform_ocr_on_image(
@@ -2208,7 +2208,6 @@ pub async fn perform_ocr_on_image(
     image_base64: String,
 ) -> Result<String, String> {
     use crate::store::SettingsStore;
-    use screenpipe_screen::OcrEngine;
 
     use base64::Engine;
     let image_data = base64::engine::general_purpose::STANDARD
@@ -2231,38 +2230,9 @@ pub async fn perform_ocr_on_image(
         .filter_map(|s| s.parse().ok())
         .collect();
 
-    let ocr_engine = match store.ocr_engine.as_str() {
-        "tesseract" => OcrEngine::Tesseract,
-        #[cfg(target_os = "windows")]
-        "windows-native" => OcrEngine::WindowsNative,
-        #[cfg(target_os = "macos")]
-        "apple-native" => OcrEngine::AppleNative,
-        _ => {
-            #[cfg(target_os = "macos")]
-            {
-                OcrEngine::AppleNative
-            }
-            #[cfg(target_os = "windows")]
-            {
-                OcrEngine::WindowsNative
-            }
-            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-            {
-                OcrEngine::Tesseract
-            }
-        }
-    };
-
-    let (text, _text_json, _confidence) = match ocr_engine {
-        #[cfg(target_os = "macos")]
-        OcrEngine::AppleNative => screenpipe_screen::perform_ocr_apple(&img, &languages),
-        OcrEngine::Tesseract => screenpipe_screen::perform_ocr_tesseract(&img, languages),
-        #[cfg(target_os = "windows")]
-        OcrEngine::WindowsNative => screenpipe_screen::perform_ocr_windows(&img, &languages)
-            .await
-            .map_err(|e| format!("windows ocr failed: {}", e))?,
-        _ => return Err("unsupported ocr engine".to_string()),
-    };
+    let (text, _, _) = screenpipe_screen::run_ocr(std::sync::Arc::new(img), languages)
+        .await
+        .map_err(|e| format!("ocr failed: {}", e))?;
 
     Ok(text)
 }

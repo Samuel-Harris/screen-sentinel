@@ -12,9 +12,12 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use screenpipe_redact::{
-    adapters::regex::RegexRedactor,
+    adapters::{
+        onnx::{OnnxConfig, OnnxRedactor},
+        regex::RegexRedactor,
+    },
     worker::{TargetTable, Worker, WorkerConfig, ALL_TARGET_TABLES},
-    Redactor,
+    Pipeline, Redactor, TextRedactionPolicy,
 };
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::Row;
@@ -222,4 +225,82 @@ async fn worker_overwrites_source_columns_destructively() {
     );
     assert!(raw.contains("[EMAIL]"));
     assert!(when.is_some(), "redacted_at must be stamped");
+}
+
+/// The app and the engine run the worker on this pipeline when the ONNX text
+/// model does not load.
+#[tokio::test]
+async fn worker_without_a_model_redacts_every_row() {
+    const ROWS: i64 = 5;
+    const SECRET: &str = "sk-proj-ABCDEFGHIJKLMNOPQRST";
+
+    let pool = setup_db().await;
+    for id in 1..=ROWS {
+        let text = format!("row {id}: {SECRET}");
+        for insert in [
+            "INSERT INTO ocr_text (text) VALUES (?)",
+            "INSERT INTO frames (accessibility_text) VALUES (?)",
+            "INSERT INTO ui_events (event_type, text_content) VALUES ('text', ?)",
+            "INSERT INTO ui_events (event_type, text_content) VALUES ('clipboard', ?)",
+        ] {
+            sqlx::query(insert)
+                .bind(&text)
+                .execute(&pool)
+                .await
+                .unwrap();
+        }
+    }
+
+    let policy = TextRedactionPolicy::from_labels(&["secret".to_string()]);
+    let no_model = tempfile::tempdir().unwrap();
+    let pipeline = Pipeline::load(policy, || async {
+        OnnxRedactor::load(OnnxConfig {
+            model_dir: no_model.path().to_path_buf(),
+            ..Default::default()
+        })
+    });
+    let pipeline = tokio::time::timeout(Duration::from_secs(10), pipeline)
+        .await
+        .expect("a model that cannot load must not be retried");
+    let pipeline = Arc::new(pipeline) as Arc<dyn Redactor>;
+    let worker = Worker::new(
+        pool.clone(),
+        pipeline,
+        WorkerConfig {
+            batch_size: 2,
+            idle_between_batches: Duration::from_millis(1),
+            poll_interval: Duration::from_millis(20),
+            tables: ALL_TARGET_TABLES.to_vec(),
+        },
+    );
+    let handle = worker.clone().spawn();
+    let expected = ROWS as u64 * ALL_TARGET_TABLES.len() as u64;
+    let drained = tokio::time::timeout(Duration::from_secs(10), async {
+        while worker.status().await.redacted_total < expected {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await;
+    handle.abort();
+    assert!(drained.is_ok(), "worker left rows unprocessed");
+
+    for (table, column, redacted_at) in [
+        ("ocr_text", "text", "redacted_at"),
+        ("frames", "accessibility_text", "accessibility_redacted_at"),
+        ("ui_events", "text_content", "redacted_at"),
+    ] {
+        let rows = sqlx::query(&format!("SELECT {column}, {redacted_at} FROM {table}"))
+            .fetch_all(&pool)
+            .await
+            .unwrap();
+        for row in rows {
+            let text: String = row.get(0);
+            let when: Option<i64> = row.get(1);
+            assert!(
+                text.contains("[SECRET]") && !text.contains(SECRET),
+                "{table}.{column} kept a secret: {text:?}"
+            );
+            assert!(when.is_some(), "{table}.{redacted_at} must be stamped");
+        }
+    }
 }

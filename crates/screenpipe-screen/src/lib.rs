@@ -17,18 +17,16 @@ pub use monitor::HdCapture;
 pub use monitor::MonitorListError;
 pub mod metrics;
 pub mod ocr_cache;
-pub mod tesseract;
 pub mod utils;
 #[cfg(target_os = "macos")]
 pub use apple::perform_ocr_apple;
-pub use core::RealtimeVisionEvent;
+pub use core::{run_ocr, RealtimeVisionEvent};
 pub use metrics::{MetricsSnapshot, PipelineMetrics};
-pub use utils::OcrEngine;
+pub use utils::{NoOcrEngine, OcrEngine};
 pub mod capture_screenshot_by_window;
 pub use custom_ocr::perform_ocr_custom;
 #[cfg(target_os = "windows")]
 pub use microsoft::perform_ocr_windows;
-pub use tesseract::perform_ocr_tesseract;
 pub mod browser_utils;
 pub mod snapshot_writer;
 

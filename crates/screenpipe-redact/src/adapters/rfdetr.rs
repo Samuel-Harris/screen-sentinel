@@ -46,6 +46,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
+use super::download::fetch;
 use crate::image::{ImageRedactor, ImageRegion};
 use crate::RedactError;
 #[cfg(feature = "onnx-cpu")]
@@ -166,24 +167,13 @@ impl RfdetrConfig {
             target = %self.model_path.display(),
             "downloading rfdetr_v12.onnx (~54 MB) — first-run only"
         );
-        let resp = reqwest::Client::new()
-            .get(Self::HF_DOWNLOAD_URL)
-            .send()
+        let bytes = fetch(Self::HF_DOWNLOAD_URL)
             .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr download GET: {e}")))?;
-        if !resp.status().is_success() {
-            return Err(RedactError::Runtime(format!(
-                "rfdetr download returned {}",
-                resp.status()
-            )));
-        }
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr download body: {e}")))?;
+            .map_err(|e| RedactError::Runtime(format!("rfdetr download: {e}")))?;
+        let bytes = bytes.as_ref();
 
         // Verify SHA-256 BEFORE landing the file at the final path.
-        let actual = Self::hex_sha256(&bytes);
+        let actual = Self::hex_sha256(bytes);
         if actual != Self::EXPECTED_SHA256 {
             return Err(RedactError::Runtime(format!(
                 "rfdetr download checksum mismatch: got {}, want {}",
@@ -192,7 +182,7 @@ impl RfdetrConfig {
             )));
         }
 
-        tokio::fs::write(&tmp, &bytes)
+        tokio::fs::write(&tmp, bytes)
             .await
             .map_err(|e| RedactError::Runtime(format!("rfdetr write tmp: {e}")))?;
         tokio::fs::rename(&tmp, &self.model_path)

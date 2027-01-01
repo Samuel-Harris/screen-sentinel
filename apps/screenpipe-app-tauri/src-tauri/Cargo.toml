@@ -124,12 +124,11 @@ screenpipe-vault = { path = "../../../crates/screenpipe-vault" }
 screenpipe-secrets = { path = "../../../crates/screenpipe-secrets" }
 screenpipe-events = { path = "../../../crates/screenpipe-events" }
 # Async PII reconciliation (issue #3185 / PR #3188). `onnx-coreml` is
-# the right execution-provider for Apple Silicon (image PII via
-# rfdetr_v8); `opf-text` enables the local pure-Rust candle text
-# redactor (OPF v3) so text redaction runs on device. Windows builds should
+# the right execution-provider for Apple Silicon, for both the text
+# (v45_phase5_pruned) and image (rfdetr_v12) models. Windows builds should
 # switch onnx-coreml → onnx-directml via a build-target override. No
 # CUDA / Vulkan / GPU-vendor SDKs bundled.
-screenpipe-redact = { path = "../../../crates/screenpipe-redact", features = ["onnx-coreml", "opf-text"] }
+screenpipe-redact = { path = "../../../crates/screenpipe-redact", features = ["onnx-coreml"] }
 sqlx = { version = "0.7", features = ["sqlite", "runtime-tokio-rustls"] }
 image = "0.25.5"
 
@@ -211,7 +210,7 @@ official-build = []
 # screenpipe-redact/mlx-mac.
 rfdetr-mlx = ["screenpipe-engine/rfdetr-mlx"]
 
-# v45 phase 3 text-PII redactor via ONNX Runtime — cross-platform with
+# Text and image PII redactors via ONNX Runtime — cross-platform with
 # zero end-user dependencies. CPU is the Linux baseline; CoreML on Mac
 # uses Metal + Neural Engine; DirectML on Windows uses any DX12 GPU.
 # The 3 features are not mutually exclusive at compile time — each CI

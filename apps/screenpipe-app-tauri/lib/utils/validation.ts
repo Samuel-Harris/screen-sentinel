@@ -69,7 +69,6 @@ export const settingsStoreSchema = z.object({
   
   // Video Settings
   languages: z.array(z.string()),
-  ocrEngine: z.string().min(1, "OCR engine is required"),
   monitorIds: z.array(z.string()),
   ignoredWindows: z.array(z.string()),
   includedWindows: z.array(z.string()),

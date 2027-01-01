@@ -7,12 +7,11 @@ use axum::{
     http::{Request, StatusCode},
     Router,
 };
-use screenpipe_screen::OcrEngine;
 use serde_json::json;
 use std::{net::SocketAddr, path::PathBuf, sync::Arc};
 use tower::ServiceExt;
 
-use screenpipe_db::DatabaseManager;
+use screenpipe_db::{DatabaseManager, OcrEngine};
 use screenpipe_engine::{ContentItem, PaginatedResponse, SCServer};
 
 // Add this function to initialize the logger
@@ -344,7 +343,7 @@ async fn insert_test_data(db: &Arc<DatabaseManager>) {
         frame_id,
         "Test OCR text",
         "{'text': 'Test OCR text', 'confidence': 0.9}",
-        Arc::new(OcrEngine::Tesseract.into()),
+        Arc::new(OcrEngine::Tesseract),
     )
     .await
     .unwrap();

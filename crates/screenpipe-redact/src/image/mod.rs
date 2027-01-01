@@ -102,7 +102,8 @@ pub trait ImageRedactor: Send + Sync {
 /// tokens, database connection strings. Default redaction is
 /// scoped to that.
 ///
-/// **Why min_score 0.50.** rfdetr_v9 (trained 2026-05-08 on the 905-
+/// **Why min_score 0.50.** Measured on rfdetr_v9, not on the rfdetr_v12
+/// that loads today. rfdetr_v9 (trained 2026-05-08 on the 905-
 /// image augmented bench in screenpipe/screenpipe-pii-bench-image)
 /// ships per-class metrics on the Secret class:
 ///   thr 0.30 — P=0.90  R=0.78  F1=0.83

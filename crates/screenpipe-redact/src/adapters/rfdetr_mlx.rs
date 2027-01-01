@@ -5,11 +5,12 @@
 //! RF-DETR-Nano image-PII detector via [`screenpipe_rfdetr_mlx`] —
 //! pure-Rust MLX runtime, Apple-Silicon-only.
 //!
-//! Same model as [`super::rfdetr`], different runtime: ~6× faster than
-//! the ONNX + CoreML EP path on M-series hardware (≈8 ms vs ≈54 ms p50
-//! on the bench corpus, FP32, single image). The engine prefers this
-//! adapter on Mac when the `mlx-mac` feature is on; the ONNX adapter
-//! stays as the cross-platform fallback.
+//! Same architecture as [`super::rfdetr`], older weights (rfdetr_v9, where
+//! the ONNX adapter loads rfdetr_v12) and a different runtime: ~6× faster
+//! than the ONNX + CoreML EP path on M-series hardware when both ran v9
+//! (≈8 ms vs ≈54 ms p50 on the bench corpus, FP32, single image). The
+//! engine uses the ONNX adapter unless the `mlx-mac` feature is on and
+//! `SCREENPIPE_ENABLE_EXPERIMENTAL_RFDETR_MLX` is set.
 //!
 //! ## Weight file
 //!
@@ -25,6 +26,7 @@ use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
 
+use super::download::fetch;
 use crate::image::{ImageRedactor, ImageRegion};
 use crate::RedactError;
 #[cfg(all(feature = "mlx-mac", target_os = "macos", target_arch = "aarch64"))]
@@ -159,23 +161,12 @@ impl RfdetrMlxConfig {
             target = %self.model_path.display(),
             "downloading rfdetr_v9.safetensors (~108 MB) — first-run only"
         );
-        let resp = reqwest::Client::new()
-            .get(Self::HF_DOWNLOAD_URL)
-            .send()
+        let bytes = fetch(Self::HF_DOWNLOAD_URL)
             .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download GET: {e}")))?;
-        if !resp.status().is_success() {
-            return Err(RedactError::Runtime(format!(
-                "rfdetr-mlx download returned {}",
-                resp.status()
-            )));
-        }
-        let bytes = resp
-            .bytes()
-            .await
-            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download body: {e}")))?;
+            .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx download: {e}")))?;
+        let bytes = bytes.as_ref();
 
-        let actual = Self::hex_sha256(&bytes);
+        let actual = Self::hex_sha256(bytes);
         if actual != Self::EXPECTED_SHA256 {
             return Err(RedactError::Runtime(format!(
                 "rfdetr-mlx download checksum mismatch: got {}, want {}",
@@ -184,7 +175,7 @@ impl RfdetrMlxConfig {
             )));
         }
 
-        tokio::fs::write(&tmp, &bytes)
+        tokio::fs::write(&tmp, bytes)
             .await
             .map_err(|e| RedactError::Runtime(format!("rfdetr-mlx write tmp: {e}")))?;
         tokio::fs::rename(&tmp, &self.model_path)
@@ -229,9 +220,8 @@ mod imp {
     use tokio::sync::Mutex as TokioMutex;
 
     /// Drop the loaded MLX model + safetensors-resident weights after
-    /// this much idle time on the image-PII worker. Matches the OPF
-    /// text adapter (`super::opf::DEFAULT_IDLE_TIMEOUT`): bursty inference
-    /// → reload cost is acceptable, steady-state RAM matters more.
+    /// this much idle time on the image-PII worker. Inference is bursty,
+    /// so the reload cost is acceptable and steady-state RAM matters more.
     /// On a 107 MB safetensors the resident footprint is ~150–200 MB
     /// including MLX activation buffers — small in absolute terms, but
     /// pure waste while recording is paused or the reconciliation queue
@@ -340,7 +330,7 @@ mod imp {
 
         /// Spawn the idle-unload watchdog. Wakes every
         /// [`IDLE_CHECK_INTERVAL`], drops the model when idle exceeds
-        /// [`Self::idle_timeout`]. Mirrors `OpfAdapter::spawn_idle_unloader`.
+        /// [`Self::idle_timeout`].
         pub fn spawn_idle_unloader(self: Arc<Self>) -> tokio::task::JoinHandle<()> {
             tokio::spawn(async move {
                 let mut tick = tokio::time::interval(IDLE_CHECK_INTERVAL);

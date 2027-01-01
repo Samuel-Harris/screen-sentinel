@@ -14,7 +14,6 @@ use crate::metrics::PipelineMetrics;
 use crate::microsoft::perform_ocr_windows;
 use crate::monitor::get_monitor_by_id;
 use crate::ocr_cache::{WindowCacheKey, WindowOcrCache};
-use crate::tesseract::perform_ocr_tesseract;
 use crate::utils::{capture_monitor_image, capture_windows, OcrEngine};
 use anyhow::Result;
 use base64::{engine::general_purpose, Engine as _};
@@ -509,8 +508,9 @@ async fn process_window_ocr(
     let browser_url = captured_window.browser_url.clone();
 
     // Perform OCR based on the selected engine
+    let image = Arc::new(captured_window.image.clone());
     let (window_text, window_json_output, confidence) =
-        perform_ocr_with_engine(ocr_engine, &captured_window.image, languages.to_vec())
+        perform_ocr_with_engine(ocr_engine, image, languages.to_vec())
             .await
             .map_err(|e| ContinuousCaptureError::ErrorProcessingOcr(e.to_string()))?;
 
@@ -545,24 +545,31 @@ async fn process_window_ocr(
 
 async fn perform_ocr_with_engine(
     ocr_engine: &OcrEngine,
-    image: &DynamicImage,
+    image: Arc<DynamicImage>,
     languages: Vec<Language>,
-) -> Result<(String, String, Option<f64>), ContinuousCaptureError> {
+) -> Result<(String, String, Option<f64>)> {
     match ocr_engine {
-        OcrEngine::Tesseract => Ok(perform_ocr_tesseract(image, languages)),
         #[cfg(target_os = "windows")]
-        OcrEngine::WindowsNative => perform_ocr_windows(image, &languages)
-            .await
-            .map_err(|e| ContinuousCaptureError::ErrorProcessingOcr(e.to_string())),
+        OcrEngine::WindowsNative => perform_ocr_windows(&image, &languages).await,
         #[cfg(target_os = "macos")]
-        OcrEngine::AppleNative => Ok(perform_ocr_apple(image, &languages)),
-        OcrEngine::Custom(config) => perform_ocr_custom(image, languages, config)
-            .await
-            .map_err(|e| ContinuousCaptureError::ErrorProcessingOcr(e.to_string())),
-        _ => Err(ContinuousCaptureError::ErrorProcessingOcr(
-            "Unsupported OCR engine".to_string(),
-        )),
+        OcrEngine::AppleNative => {
+            tokio::task::spawn_blocking(move || perform_ocr_apple(&image, &languages)).await?
+        }
+        OcrEngine::Custom(config) => perform_ocr_custom(&image, languages, config).await,
+        _ => anyhow::bail!("Unsupported OCR engine"),
     }
+}
+
+/// Returns the text in `image`, its bounding boxes as JSON, and the platform
+/// engine that read it. An image without text gives empty text. An engine that
+/// fails or panics gives an error. A platform without one gives [`crate::NoOcrEngine`].
+pub async fn run_ocr(
+    image: Arc<DynamicImage>,
+    languages: Vec<Language>,
+) -> Result<(String, String, OcrEngine)> {
+    let engine = OcrEngine::platform_default()?;
+    let (text, text_json, _) = perform_ocr_with_engine(&engine, image, languages).await?;
+    Ok((text, text_json, engine))
 }
 
 fn log_ocr_performance(
@@ -683,6 +690,7 @@ pub struct WindowOcr {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::custom_ocr::CustomOcrConfig;
     use std::time::Duration;
 
     fn number(block: &HashMap<String, String>, key: &str) -> f64 {
@@ -746,7 +754,8 @@ mod tests {
             captured_at,
         };
 
-        let result = process_ocr_task(&raw, &OcrEngine::Tesseract, &[], ocr_cache)
+        let engine = OcrEngine::Custom(CustomOcrConfig::default());
+        let result = process_ocr_task(&raw, &engine, &[], ocr_cache)
             .await
             .expect("cached OCR path should not require a live OCR engine");
 

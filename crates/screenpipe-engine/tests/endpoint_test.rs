@@ -10,11 +10,10 @@ mod tests {
     use axum::Router;
     use chrono::DateTime;
     use chrono::{Duration, Utc};
-    use screenpipe_db::{ContentType, DatabaseManager, SearchResult};
+    use screenpipe_db::{ContentType, DatabaseManager, OcrEngine, SearchResult};
     use screenpipe_engine::routes::search::SearchResponse;
     use screenpipe_engine::ContentItem;
     use screenpipe_engine::SCServer;
-    use screenpipe_screen::OcrEngine; // Adjust this import based on your actual module structure
     use std::net::SocketAddr;
     use std::sync::Arc;
     use tower::ServiceExt; // for `oneshot` and `ready`
@@ -81,7 +80,7 @@ mod tests {
             frame_id,
             "A user can find the local api sentinel exactmatch from visible OCR text",
             "[]",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();
@@ -120,6 +119,76 @@ mod tests {
         }
     }
 
+    async fn run_ocr_on_snapshot(image: &str) -> (StatusCode, serde_json::Value) {
+        let (app, db) = setup_test_app().await;
+        let frame_id = db
+            .insert_snapshot_frame_with_ocr(
+                "monitor_1",
+                Utc::now(),
+                image,
+                None,
+                None,
+                None,
+                None,
+                true,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .method("POST")
+                    .uri(format!("/frames/{frame_id}/text"))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let status = response.status();
+        let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        (status, serde_json::from_slice(&body).unwrap())
+    }
+
+    #[tokio::test]
+    async fn on_demand_ocr_returns_text_or_an_error_but_never_empty_text() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../screenpipe-screen/tests/testing_OCR.png"
+        );
+        let (status, body) = run_ocr_on_snapshot(image).await;
+
+        if cfg!(any(target_os = "macos", target_os = "windows")) {
+            assert_eq!(status, StatusCode::OK);
+            assert!(!body["text_positions"].as_array().unwrap().is_empty());
+        } else {
+            assert_eq!(status, StatusCode::NOT_IMPLEMENTED);
+            let error = body["error"].as_str().unwrap();
+            assert!(error.contains("no OCR engine is available"), "{error}");
+        }
+    }
+
+    /// Apple Vision refuses an image this small, and reads a blank one.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_tells_a_failure_from_a_picture_without_text() {
+        let dir = tempfile::tempdir().unwrap();
+        for (size, expected) in [(1, 500), (100, 200)] {
+            let path = dir.path().join(format!("{size}.png"));
+            image::RgbImage::new(size, size).save(&path).unwrap();
+            let (status, body) = run_ocr_on_snapshot(path.to_str().unwrap()).await;
+            assert_eq!(status.as_u16(), expected, "{size}px: {body}");
+        }
+    }
+
     #[tokio::test]
     #[ignore]
     async fn test_count_search_results() {
@@ -142,7 +211,7 @@ mod tests {
             frame_id1,
             "This is a test OCR text", // 21 chars
             "",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();
@@ -150,7 +219,7 @@ mod tests {
             frame_id2,
             "Another OCR text for testing that should be longer than thirty characters", // >30 chars
             "",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();
@@ -308,7 +377,7 @@ mod tests {
             frame_id1,
             "old ocr text",
             "",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();
@@ -436,7 +505,7 @@ mod tests {
             old_frame_id,
             "old task: write documentation",
             "",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();
@@ -445,7 +514,7 @@ mod tests {
             recent_frame_id,
             "current task: fix bug #123",
             "",
-            Arc::new(OcrEngine::Tesseract.into()),
+            Arc::new(OcrEngine::Tesseract),
         )
         .await
         .unwrap();

@@ -600,8 +600,6 @@ pub struct SettingsStore {
 
     #[serde(rename = "devMode")]
     pub dev_mode: bool,
-    #[serde(rename = "ocrEngine")]
-    pub ocr_engine: String,
     #[serde(rename = "dataDir")]
     pub data_dir: String,
     #[serde(
@@ -935,12 +933,6 @@ Rules:
             ai_presets: vec![default_free_preset],
             is_loading: false,
             dev_mode: false,
-            #[cfg(target_os = "macos")]
-            ocr_engine: "apple-native".to_string(),
-            #[cfg(target_os = "windows")]
-            ocr_engine: "windows-native".to_string(),
-            #[cfg(target_os = "linux")]
-            ocr_engine: "tesseract".to_string(),
             data_dir: "default".to_string(),
             embedded_llm: EmbeddedLLM::default(),
             auto_start_enabled: true,

@@ -37,8 +37,9 @@
 //! - [`adapters::onnx`] (feature-gated) — local ONNX-runtime
 //!   inference of the text PII redactor. CoreML on Mac, DirectML on
 //!   Windows. **No CUDA / Vulkan / GPU-vendor SDKs bundled.**
-//! - [`pipeline`] — regex pre-pass plus AI fallback for residual
-//!   text. Hash-cached per-string so repeated UI chrome is free on
+//! - [`pipeline`] — regex pre-pass plus the ONNX model for residual
+//!   text, or the regex pass alone when the model does not load.
+//!   Hash-cached per-string so repeated UI chrome is free on
 //!   the second pass.
 //! - [`worker`] — text reconciliation loop. Polls the DB for
 //!   un-redacted rows on the text-bearing tables (`ocr_text`,
