@@ -92,11 +92,11 @@
       "spec": "api.spec.ts",
       "platforms": ["windows", "macos", "linux"],
       "layers": ["local-api"],
-      "features": ["health", "connections", "local-api-auth"],
+      "features": ["health"],
       "criticality": "high",
       "confidence": "partial",
       "ux": "api",
-      "notes": "Smoke coverage for local HTTP API shape and auth behavior."
+      "notes": "Smoke coverage for local HTTP API shape."
     },
     {
       "spec": "api-key-cold-spawn.spec.ts",
@@ -162,11 +162,11 @@
       "spec": "home-window.spec.ts",
       "platforms": ["windows", "macos", "linux"],
       "layers": ["real-ui-e2e", "window-lifecycle"],
-      "features": ["app-launch", "home-navigation", "timeline", "settings-recording", "pipes"],
+      "features": ["app-launch", "home-navigation", "timeline", "settings-recording"],
       "criticality": "high",
       "confidence": "strong",
       "ux": "real-user-flow",
-      "notes": "Clicks through Home, Pipes, Timeline, Help, and Settings."
+      "notes": "Clicks through Home, Timeline, Help, and Settings."
     },
     {
       "spec": "macos-ui-performance.spec.ts",

@@ -17,13 +17,12 @@ oasgen = { workspace = true }
 
 screenpipe-events = { path = "../screenpipe-events" }
 screenpipe-screen = { path = "../screenpipe-screen" }
-screenpipe-core = { path = "../screenpipe-core", features = ["security", "secrets"] }
+screenpipe-core = { path = "../screenpipe-core", features = ["security"] }
 screenpipe-db = { path = "../screenpipe-db" }
 screenpipe-redact = { path = "../screenpipe-redact", features = ["opf-text"] }
 screenpipe-a11y = { path = "../screenpipe-a11y", features = ["db"] }
 screenpipe-capture = { path = "../screenpipe-capture" }
 screenpipe-config = { path = "../screenpipe-config" }
-screenpipe-connect = { path = "../screenpipe-connect" }
 screenpipe-vault = { path = "../screenpipe-vault" }
 screenpipe-secrets = { path = "../screenpipe-secrets" }
 
@@ -44,7 +43,6 @@ sqlx = { version = "0.7", features = [
 ] }
 
 anyhow = "1.0.86"
-async-trait = "0.1"
 moka = { version = "0.12", features = ["future"] }
 
 # Server
@@ -93,11 +91,6 @@ crossbeam = { workspace = true }
 base64 = "0.22.1"
 
 uuid = { version = "1.5.0", features = ["v4"] }
-
-# Used by /connections/browsers/:id/navigate to validate URLs up-front so
-# clients get 400 (client error) on malformed input rather than 502 from
-# the upstream eval transport.
-url = "2"
 
 hostname = "0.4"
 

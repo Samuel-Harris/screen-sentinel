@@ -287,7 +287,7 @@ pub async fn paired_capture(
 
     // Apply PII removal to text before DB insertion (if enabled).
     // This sanitizes emails, API keys, credit cards, SSNs, etc. from OCR/accessibility text
-    // so pipes (like obsidian-sync) never see raw PII in search results.
+    // so API clients never see raw PII in search results.
     let sanitized_text = if ctx.use_pii_removal {
         final_text.map(remove_pii)
     } else {
