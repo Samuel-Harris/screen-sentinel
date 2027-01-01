@@ -244,9 +244,6 @@ export default function RootLayout({
             React #419 (hydration recovery) → #185 (infinite loop during
             recovery render) on every first launch after auto-update. */}
         <Providers>
-          {/* DeeplinkHandler is mounted in Providers (outside the entitlement
-              gate) so the screenpipe:// login callback is always caught, even
-              while the "sign in required" screen is showing. */}
           {/* TODO: vault lock UI disabled — CLI-only for now */}
           {/* {!isOverlay && <VaultLockDialog />} */}
           {children}

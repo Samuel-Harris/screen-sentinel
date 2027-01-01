@@ -7,7 +7,7 @@
 // which seeds the store as if onboarding were already complete and sends
 // the app straight to /home. That coverage is great for *post*-onboarding
 // behaviour but means a regression in the "fresh install → onboarding
-// gate fires → user can see the welcome screen" path would ship invisible
+// gate fires → user can see the first step" path would ship invisible
 // to CI.
 //
 // Run via `bun run test:e2e:onboarding-redirect` — the npm script sets
@@ -18,9 +18,8 @@
 //
 // What we assert:
 // 1. On boot, the URL is `/onboarding` — the gate fires.
-// 2. The login slide actually rendered (text contains "screenpipe" + the
-//    tagline) — defensive against the page mounting but a child component
-//    throwing silently.
+// 2. A step actually rendered — defensive against the page mounting but a
+//    child component throwing silently.
 // 3. The home window handle is NOT what we land on first — catches a
 //    regression where the gate redirects but then the home window opens
 //    too, leaving the user with two windows and no clear next step.
@@ -66,17 +65,15 @@ const canRun = !seedFlags.includes("onboarding");
       expect(url.pathname).toBe("/onboarding");
     });
 
-    it("renders the login slide content, not a loading spinner or blank shell", async () => {
+    it("renders an onboarding step, not a loading spinner or blank shell", async () => {
       // The page has a top-level isLoading branch that shows only a
       // spinner — guard against the test passing while the user actually
-      // sees nothing useful. Asserting visible text from login-gate.tsx
-      // (the brand wordmark + tagline) catches both "spinner never
-      // resolved" and "login component threw and got unmounted".
+      // sees nothing useful. The permissions step advances by itself where
+      // nothing needs granting, so text from either step counts.
       const bodyText = ((await browser.execute(
         () => document.body?.innerText || "",
       )) as string).toLowerCase();
-      expect(bodyText).toContain("screenpipe");
-      expect(bodyText).toContain("ai finally knows what you");
+      expect(bodyText).toMatch(/screenpipe|here's what i picked up/);
     });
 
     it("does not open a home window alongside onboarding", async () => {

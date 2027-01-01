@@ -32,8 +32,8 @@ function showSignedOutToast() {
   lastToastTime = now;
 
   toast({
-    title: "signed out — app paused",
-    description: "sign in with an active plan to keep using screenpipe.",
+    title: "signed out",
+    description: "your session expired. recording continues without an account.",
     variant: "destructive",
     duration: 30000,
     action: (

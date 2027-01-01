@@ -547,7 +547,7 @@ interface SettingsContextType {
 	resetSettings: () => Promise<void>;
 	resetSetting: <K extends keyof Settings>(key: K) => Promise<void>;
 	reloadStore: () => Promise<void>;
-	loadUser: (token: string, verify?: boolean) => Promise<void>;
+	loadUser: (token: string) => Promise<void>;
 	getDataDir: () => Promise<string>;
 	isSettingsLoaded: boolean;
 	loadingError: string | null;
@@ -777,7 +777,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 		return `${homeDirPath}/.screenpipe`;
 	};
 
-	const loadUser = async (token: string, verify = false) => {
+	const loadUser = async (token: string) => {
 		// Snapshot the auth generation at the start of the request. If the user
 		// signs out while this fetch is in flight, the generation changes and we
 		// abort the write below instead of resurrecting the cleared session.
@@ -788,10 +788,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 				headers: {
 					"Content-Type": "application/json",
 				},
-				// verify=true asks the server to consult Stripe directly (used by the
-				// entitlement gate right after purchase); normal polls omit it to keep
-				// the hot path off Stripe.
-				body: JSON.stringify({ token, ...(verify ? { verify: true } : {}) }),
+				body: JSON.stringify({ token }),
 			});
 
 			if (!response.ok) {
@@ -800,7 +797,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
 			}
 
 			const data = await response.json();
-			const userData = normalizeAppUser(data.user, token) as User;
+			const userData = normalizeAppUser(data.user, token);
 
 			// The user signed out while this request was in flight — writing
 			// userData now would resurrect the cleared session (the "logout needs

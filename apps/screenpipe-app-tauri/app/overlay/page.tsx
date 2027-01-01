@@ -4,8 +4,6 @@
 
 "use client";
 
-import { useSettings } from "@/lib/hooks/use-settings";
-
 import React, { useEffect, useState, useRef, useCallback, ErrorInfo } from "react";
 import NotificationHandler from "@/components/notification-handler";
 import { useToast } from "@/components/ui/use-toast";
@@ -29,7 +27,6 @@ import { open as openUrl } from "@tauri-apps/plugin-shell";
 import { PermissionButtons } from "@/components/status/permission-buttons";
 import { PermissionBanner } from "@/components/status/permission-banner";
 import { usePlatform } from "@/lib/hooks/use-platform";
-import SplashScreen from "@/components/splash-screen";
 import { useTimelineStore } from "@/lib/hooks/use-timeline-store";
 import { hasCachedData } from "@/lib/hooks/use-timeline-cache";
 
@@ -93,7 +90,6 @@ class TimelineErrorBoundary extends React.Component<
 }
 
 export default function OverlayPage() {
-  const { updateSettings, loadUser, reloadStore, isSettingsLoaded, loadingError } = useSettings();
   const { toast } = useToast();
   const { onboardingData } = useOnboarding();
   const { isServerDown, isLoading: isHealthLoading } = useHealthCheck();
@@ -236,145 +232,138 @@ export default function OverlayPage() {
 
       <NotificationHandler />
       <PermissionBanner />
-      {/* Only render content after settings are loaded */}
-      {isSettingsLoaded ? (
-        <>
-          <ChangelogDialog />
+      <ChangelogDialog />
 
-          <LoginDialog />
-          <ModelDownloadTracker />
-          <UpdateBanner />
+      <LoginDialog />
+      <ModelDownloadTracker />
+      <UpdateBanner />
+      
+      {showTimeline ? (
+        <div className="w-full scrollbar-hide bg-background relative">
+          {/* Subtle disconnected indicator - only show if we have data but no connection */}
+          {hasAnyData && !isConnected && isServerDown && (
+            <div className="fixed top-10 right-4 z-50 flex items-center gap-2 px-3 py-1.5 bg-muted/90 backdrop-blur-sm rounded-full text-xs text-muted-foreground border">
+              <WifiOff className="h-3 w-3" />
+              <span>reconnecting...</span>
+            </div>
+          )}
           
-          {showTimeline ? (
-            <div className="w-full scrollbar-hide bg-background relative">
-              {/* Subtle disconnected indicator - only show if we have data but no connection */}
-              {hasAnyData && !isConnected && isServerDown && (
-                <div className="fixed top-10 right-4 z-50 flex items-center gap-2 px-3 py-1.5 bg-muted/90 backdrop-blur-sm rounded-full text-xs text-muted-foreground border">
-                  <WifiOff className="h-3 w-3" />
-                  <span>reconnecting...</span>
-                </div>
-              )}
-              
-              {/* Show connecting overlay only if NO data and still loading */}
-              {!hasAnyData && isHealthLoading && (
-                <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-                  <div className="flex flex-col items-center gap-3">
-                    <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-                    <p className="text-sm text-muted-foreground">connecting to screenpipe...</p>
-                  </div>
-                </div>
-              )}
-              <TimelineErrorBoundary>
-                <Timeline />
-              </TimelineErrorBoundary>
-            </div>
-          ) : showServerError ? (
-            <div className="flex items-center justify-center h-screen p-4 bg-background w-full">
-              <div className="max-w-lg w-full space-y-6">
-                {/* Header */}
-                <div className="text-center space-y-4">
-                  <div className="flex flex-col items-center gap-3">
-                    <div className="w-16 h-16 rounded-full bg-destructive/20 flex items-center justify-center border border-destructive/15">
-                      <AlertTriangle className="w-8 h-8 text-destructive" />
-                    </div>
-                    <div>
-                      <h2 className="text-2xl font-bold">Server Not Active</h2>
-                      <p className="text-muted-foreground mt-2">
-                        The screenpipe server is not running. Start the server or check permissions to continue.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Actions Card */}
-                <div className="bg-card border border-border rounded-lg p-6 space-y-6">
-                  {/* Server Control */}
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="font-semibold">Server Control</h3>
-                        <p className="text-sm text-muted-foreground">
-                          Start or restart the screenpipe server
-                        </p>
-                      </div>
-                      <Button
-                        onClick={handleRestartServer}
-                        disabled={isRestarting}
-                        className="flex items-center gap-2"
-                      >
-                        <RefreshCw className={`h-4 w-4 ${isRestarting ? 'animate-spin' : ''}`} />
-                        {isRestarting ? "Starting..." : "Start Server"}
-                      </Button>
-                    </div>
-                  </div>
-
-                  {/* Permissions Section - Only show on Mac */}
-                  {isMac && (
-                    <>
-                      <Separator />
-                      <div className="space-y-4">
-                        <div>
-                          <h3 className="font-semibold">System Permissions</h3>
-                          <p className="text-sm text-muted-foreground">
-                            Ensure screenpipe has the necessary permissions to function properly
-                          </p>
-                        </div>
-                        <div className="space-y-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-sm font-medium">Screen Recording</span>
-                            <PermissionButtons hideWindowOnClick />
-                          </div>
-
-                        </div>
-                      </div>
-                    </>
-                  )}
-                </div>
-
-                {/* Help Actions */}
-                <div className="flex items-center justify-center gap-3">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={openLogsFolder}
-                    className="text-muted-foreground"
-                  >
-                    <FolderOpen className="h-4 w-4 mr-1.5" />
-                    open logs
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={openBookingLink}
-                    className="text-muted-foreground"
-                  >
-                    <Calendar className="h-4 w-4 mr-1.5" />
-                    schedule call
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => commands.closeWindow("Main")}
-                    className="text-muted-foreground"
-                  >
-                    <X className="h-4 w-4 mr-1.5" />
-                    close
-                  </Button>
-                </div>
-              </div>
-            </div>
-          ) : (
-            // Fallback loading state
-            <div className="flex items-center justify-center h-screen">
+          {/* Show connecting overlay only if NO data and still loading */}
+          {!hasAnyData && isHealthLoading && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
               <div className="flex flex-col items-center gap-3">
                 <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
-                <p className="text-sm text-muted-foreground">starting up...</p>
+                <p className="text-sm text-muted-foreground">connecting to screenpipe...</p>
               </div>
             </div>
           )}
-        </>
+          <TimelineErrorBoundary>
+            <Timeline />
+          </TimelineErrorBoundary>
+        </div>
+      ) : showServerError ? (
+        <div className="flex items-center justify-center h-screen p-4 bg-background w-full">
+          <div className="max-w-lg w-full space-y-6">
+            {/* Header */}
+            <div className="text-center space-y-4">
+              <div className="flex flex-col items-center gap-3">
+                <div className="w-16 h-16 rounded-full bg-destructive/20 flex items-center justify-center border border-destructive/15">
+                  <AlertTriangle className="w-8 h-8 text-destructive" />
+                </div>
+                <div>
+                  <h2 className="text-2xl font-bold">Server Not Active</h2>
+                  <p className="text-muted-foreground mt-2">
+                    The screenpipe server is not running. Start the server or check permissions to continue.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions Card */}
+            <div className="bg-card border border-border rounded-lg p-6 space-y-6">
+              {/* Server Control */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold">Server Control</h3>
+                    <p className="text-sm text-muted-foreground">
+                      Start or restart the screenpipe server
+                    </p>
+                  </div>
+                  <Button
+                    onClick={handleRestartServer}
+                    disabled={isRestarting}
+                    className="flex items-center gap-2"
+                  >
+                    <RefreshCw className={`h-4 w-4 ${isRestarting ? 'animate-spin' : ''}`} />
+                    {isRestarting ? "Starting..." : "Start Server"}
+                  </Button>
+                </div>
+              </div>
+
+              {/* Permissions Section - Only show on Mac */}
+              {isMac && (
+                <>
+                  <Separator />
+                  <div className="space-y-4">
+                    <div>
+                      <h3 className="font-semibold">System Permissions</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Ensure screenpipe has the necessary permissions to function properly
+                      </p>
+                    </div>
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium">Screen Recording</span>
+                        <PermissionButtons hideWindowOnClick />
+                      </div>
+
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+
+            {/* Help Actions */}
+            <div className="flex items-center justify-center gap-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openLogsFolder}
+                className="text-muted-foreground"
+              >
+                <FolderOpen className="h-4 w-4 mr-1.5" />
+                open logs
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={openBookingLink}
+                className="text-muted-foreground"
+              >
+                <Calendar className="h-4 w-4 mr-1.5" />
+                schedule call
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => commands.closeWindow("Main")}
+                className="text-muted-foreground"
+              >
+                <X className="h-4 w-4 mr-1.5" />
+                close
+              </Button>
+            </div>
+          </div>
+        </div>
       ) : (
-        <SplashScreen />
+        // Fallback loading state
+        <div className="flex items-center justify-center h-screen">
+          <div className="flex flex-col items-center gap-3">
+            <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+            <p className="text-sm text-muted-foreground">starting up...</p>
+          </div>
+        </div>
       )}
     </div>
   );

@@ -6,17 +6,15 @@
 
 import React, { useState, useEffect } from "react";
 import { useToast } from "@/components/ui/use-toast";
-import OnboardingLogin from "@/components/onboarding/login-gate";
 import PermissionsStep from "@/components/onboarding/permissions-step";
 import EngineStartup from "@/components/onboarding/engine-startup";
 import { useOnboarding } from "@/lib/hooks/use-onboarding";
 import { commands } from "@/lib/utils/tauri";
 
-type SlideKey = "login" | "permissions" | "engine";
+type SlideKey = "permissions" | "engine";
 
 const SLIDE_WINDOW_SIZES: Record<SlideKey, { width: number; height: number }> =
   {
-    login: { width: 500, height: 480 },
     permissions: { width: 500, height: 560 },
     engine: { width: 500, height: 620 },
   };
@@ -30,9 +28,14 @@ const setWindowSizeForSlide = async (slide: SlideKey) => {
   }
 };
 
+/** Older versions saved step names that no longer exist. */
+function slideForSavedStep(step: string | null | undefined): SlideKey {
+  return step === "engine" || step === "encrypt" ? "engine" : "permissions";
+}
+
 export default function OnboardingPage() {
   const { toast } = useToast();
-  const [currentSlide, setCurrentSlide] = useState<SlideKey>("login");
+  const [currentSlide, setCurrentSlide] = useState<SlideKey | null>(null);
   const [isVisible, setIsVisible] = useState(true);
   const [isTransitioning, setIsTransitioning] = useState(false);
   const { onboardingData, isLoading, completeOnboarding } = useOnboarding();
@@ -44,32 +47,16 @@ export default function OnboardingPage() {
       await loadOnboardingStatus();
       const { onboardingData } = useOnboarding.getState();
 
-      if (onboardingData.currentStep && !onboardingData.isCompleted) {
-        const step = onboardingData.currentStep as string;
-        // Map old and new step names
-        const stepMap: Record<string, SlideKey> = {
-          login: "login",
-          permissions: "permissions",
-          engine: "engine",
-          // backwards compat with old onboarding
-          encrypt: "engine",
-          welcome: "login",
-          intro: "login",
-          usecases: "permissions",
-          status: "permissions",
-          setup: "permissions",
-        };
-        const mapped = stepMap[step];
-        if (mapped) {
-          setCurrentSlide(mapped);
-        }
+      // A step acts as soon as it mounts, so none may mount when onboarding is done.
+      if (!onboardingData.isCompleted) {
+        setCurrentSlide(slideForSavedStep(onboardingData.currentStep));
       }
     };
     init();
   }, []);
 
-  // Set window size + track view when slide changes
   useEffect(() => {
+    if (!currentSlide) return;
     setWindowSizeForSlide(currentSlide);
     setIsVisible(true);
   }, [currentSlide]);
@@ -89,11 +76,10 @@ export default function OnboardingPage() {
   }, [toast]);
 
   const handleNextSlide = async () => {
-    if (isTransitioning) return;
+    if (!currentSlide || isTransitioning) return;
     setIsTransitioning(true);
 
     const stepOrder: SlideKey[] = [
-      "login",
       "permissions",
       "engine",
     ];
@@ -123,7 +109,7 @@ export default function OnboardingPage() {
     }, 300);
   };
 
-  if (isLoading) {
+  if (isLoading || !currentSlide) {
     return (
       <div className="flex items-center justify-center min-h-screen bg-background">
         <div className="w-6 h-6 border border-foreground border-t-transparent rounded-full animate-spin" />
@@ -143,9 +129,6 @@ export default function OnboardingPage() {
             isVisible ? "opacity-100" : "opacity-0"
           }`}
         >
-          {currentSlide === "login" && (
-            <OnboardingLogin handleNextSlide={handleNextSlide} />
-          )}
           {currentSlide === "permissions" && (
             <PermissionsStep handleNextSlide={handleNextSlide} />
           )}
