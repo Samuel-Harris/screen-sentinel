@@ -9,8 +9,8 @@ openapi: 3.0.3
 info:
   title: Screenpipe API
   version: 1.0.0
-  description: 'Screenpipe captures everything you see, say, and hear on your computer. Use this API to search through captured
-    content, manage recordings, and build AI-powered automations on top of your screen data.
+  description: 'Screenpipe captures what you see and do on your computer. Use this API to search through captured content,
+    manage recordings, and build AI-powered automations on top of your screen data.
 
 
     The server runs locally at `http://localhost:3030` by default.'
@@ -89,14 +89,6 @@ paths:
           type: integer
         in: query
         style: form
-      - name: speaker_ids
-        schema:
-          nullable: true
-          type: array
-          items:
-            type: integer
-        in: query
-        style: form
       - name: focused
         schema:
           nullable: true
@@ -107,17 +99,6 @@ paths:
         schema:
           nullable: true
           type: string
-        in: query
-        style: form
-      - name: speaker_name
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
-      - name: include_cloud
-        schema:
-          type: boolean
         in: query
         style: form
       - name: max_content_length
@@ -147,25 +128,9 @@ paths:
                 $ref: '#/components/schemas/SearchResponse'
       tags:
       - Search
-      summary: Search screen and audio content
-      description: Query captured screen text (accessibility-first with OCR fallback), audio transcriptions, and UI elements with filters for time range, app,
-        window, content type, and more.
-  /audio/list:
-    get:
-      operationId: routes_audio_api_list_audio_devices
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/ListDeviceResponse'
-      tags:
-      - Audio
-      summary: List audio devices
-      description: Returns all available audio input and output devices.
+      summary: Search screen content
+      description: Query captured screen text (accessibility-first with OCR fallback), UI elements and input events with filters
+        for time range, app, window, content type, and more.
   /vision/list:
     get:
       operationId: routes_health_api_list_monitors
@@ -236,7 +201,7 @@ paths:
       tags:
       - Tags
       summary: Add tags
-      description: Add tags to a specific content item (frame or audio chunk).
+      description: Add tags to a specific frame.
     delete:
       operationId: routes_content_remove_tags
       parameters:
@@ -503,7 +468,7 @@ paths:
       tags:
       - System
       summary: Health check
-      description: Returns system health status including audio/video pipeline state, device info, and version.
+      description: Returns system health status including capture pipeline state, monitor info, and version.
   /raw_sql:
     post:
       operationId: routes_content_execute_raw_sql
@@ -543,393 +508,7 @@ paths:
       tags:
       - Database
       summary: Add content to database
-      description: Manually insert screen or audio content into the database.
-  /speakers/unnamed:
-    get:
-      operationId: routes_speakers_get_unnamed_speakers_handler
-      parameters:
-      - name: limit
-        schema:
-          type: integer
-        in: query
-        style: form
-      - name: offset
-        schema:
-          type: integer
-        in: query
-        style: form
-      - name: speaker_ids
-        schema:
-          nullable: true
-          type: array
-          items:
-            type: integer
-        in: query
-        style: form
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Speaker'
-      tags:
-      - Speakers
-      summary: List unnamed speakers
-      description: Returns speakers that haven't been identified/named yet.
-  /speakers/update:
-    post:
-      operationId: routes_speakers_update_speaker_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateSpeakerRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/Speaker'
-      tags:
-      - Speakers
-      summary: Update speaker name
-  /speakers/search:
-    get:
-      operationId: routes_speakers_search_speakers_handler
-      parameters:
-      - name: name
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Speaker'
-      tags:
-      - Speakers
-      summary: Search speakers
-  /speakers/delete:
-    post:
-      operationId: routes_speakers_delete_speaker_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeleteSpeakerRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Speakers
-      summary: Delete speaker
-  /speakers/hallucination:
-    post:
-      operationId: routes_speakers_mark_as_hallucination_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MarkAsHallucinationRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Speakers
-      summary: Mark speaker as hallucination
-      description: Flag a detected speaker as a false positive / hallucination.
-  /speakers/merge:
-    post:
-      operationId: routes_speakers_merge_speakers_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MergeSpeakersRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Speakers
-      summary: Merge speakers
-      description: Merge two speaker identities into one.
-  /speakers/similar:
-    get:
-      operationId: routes_speakers_get_similar_speakers_handler
-      parameters:
-      - name: speaker_id
-        schema:
-          type: integer
-        in: query
-        style: form
-      - name: limit
-        schema:
-          type: integer
-        in: query
-        style: form
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/Speaker'
-      tags:
-      - Speakers
-      summary: Find similar speakers
-  /speakers/reassign:
-    post:
-      operationId: routes_speakers_reassign_speaker_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ReassignSpeakerRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ReassignSpeakerResponse'
-      tags:
-      - Speakers
-      summary: Reassign speaker
-      description: Reassign audio segments from one speaker to another.
-  /speakers/undo-reassign:
-    post:
-      operationId: routes_speakers_undo_speaker_reassign_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UndoSpeakerReassignRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/UndoSpeakerReassignResponse'
-      tags:
-      - Speakers
-      summary: Undo speaker reassignment
-  /meetings:
-    get:
-      operationId: routes_meetings_list_meetings_handler
-      parameters:
-      - name: start_time
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
-      - name: end_time
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
-      - name: limit
-        schema:
-          type: integer
-        in: query
-        style: form
-      - name: offset
-        schema:
-          type: integer
-        in: query
-        style: form
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: List meetings
-      description: Returns detected and manually started meetings with transcriptions.
-  /meetings/status:
-    get:
-      operationId: routes_meetings_meeting_status_handler
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Meetings
-      summary: Get meeting detection status
-  /meetings/merge:
-    post:
-      operationId: routes_meetings_merge_meetings_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/MergeMeetingsRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: Merge meetings
-  /meetings/bulk-delete:
-    post:
-      operationId: routes_meetings_bulk_delete_meetings_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/BulkDeleteMeetingsRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Meetings
-      summary: Bulk delete meetings
-  /meetings/start:
-    post:
-      operationId: routes_meetings_start_meeting_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/StartMeetingRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: Start a manual meeting
-  /meetings/stop:
-    post:
-      operationId: routes_meetings_stop_meeting_handler
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: Stop a manual meeting
-  /meetings/{id}:
-    get:
-      operationId: routes_meetings_get_meeting_handler
-      parameters:
-      - name: id
-        schema:
-          type: integer
-        in: path
-        required: true
-        style: simple
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: Get meeting by ID
-    put:
-      operationId: routes_meetings_update_meeting_handler
-      parameters:
-      - name: id
-        schema:
-          type: integer
-        in: path
-        required: true
-        style: simple
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/UpdateMeetingRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/MeetingRecord'
-      tags:
-      - Meetings
-      summary: Update meeting
-    delete:
-      operationId: routes_meetings_delete_meeting_handler
-      parameters:
-      - name: id
-        schema:
-          type: integer
-        in: path
-        required: true
-        style: simple
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Meetings
-      summary: Delete meeting
+      description: Manually insert screen content into the database.
   /memories:
     get:
       operationId: routes_memories_list_memories_handler
@@ -1123,30 +702,6 @@ paths:
       tags:
       - Experimental
       summary: Validate media files
-  /audio/start:
-    post:
-      operationId: routes_audio_start_audio
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: {}
-      tags:
-      - Audio
-      summary: Start audio recording
-  /audio/stop:
-    post:
-      operationId: routes_audio_stop_audio
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema: {}
-      tags:
-      - Audio
-      summary: Stop audio recording
   /search/keyword:
     get:
       operationId: routes_search_keyword_search_handler
@@ -1214,44 +769,6 @@ paths:
       - Search
       summary: Keyword search
       description: Fast keyword-based search across all content types.
-  /audio/device/start:
-    post:
-      operationId: routes_audio_start_audio_device
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AudioDeviceControlRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AudioDeviceControlResponse'
-      tags:
-      - Audio
-      summary: Start recording a specific audio device
-  /audio/device/stop:
-    post:
-      operationId: routes_audio_stop_audio_device
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/AudioDeviceControlRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/AudioDeviceControlResponse'
-      tags:
-      - Audio
-      summary: Stop recording a specific audio device
   /elements:
     get:
       description: Search elements across all frames with optional FTS, time, and app filters.
@@ -1352,7 +869,7 @@ paths:
     get:
       description: 'Lightweight compressed activity overview for a time range.
 
-        Returns app usage, recent accessibility texts, and audio summary (~200-500 tokens).'
+        Returns app usage and recent accessibility texts (~200-500 tokens).'
       operationId: routes_activity_summary_get_activity_summary
       parameters:
       - name: start_time
@@ -1451,184 +968,6 @@ paths:
       tags:
       - Vault
       summary: Set up vault
-  /sync/init:
-    post:
-      description: Initialize sync at runtime with credentials.
-      operationId: sync_api_sync_init
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SyncInitRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SyncInitResponse'
-      tags:
-      - Cloud Sync
-      summary: Initialize cloud sync
-  /sync/status:
-    get:
-      description: Get current sync status.
-      operationId: sync_api_sync_status
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SyncStatusResponse'
-      tags:
-      - Cloud Sync
-      summary: Get sync status
-  /sync/trigger:
-    post:
-      description: Trigger an immediate sync.
-      operationId: sync_api_sync_trigger
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Cloud Sync
-      summary: Trigger sync
-  /sync/lock:
-    post:
-      description: Lock sync (stop service and clear state).
-      operationId: sync_api_sync_lock
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Cloud Sync
-      summary: Lock sync
-  /sync/download:
-    post:
-      description: Download and import data from other devices.
-      operationId: sync_api_sync_download
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SyncDownloadRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/SyncDownloadResponse'
-      tags:
-      - Cloud Sync
-      summary: Download synced data
-  /sync/pipes/push:
-    post:
-      description: Push local pipe manifest to cloud (merge with remote first).
-      operationId: sync_api_sync_pipes_push
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PipeSyncResponse'
-      tags:
-      - Cloud Sync
-      summary: Push pipe configs to cloud
-  /sync/pipes/pull:
-    post:
-      description: Pull pipe manifest from cloud, merge with local, apply to disk.
-      operationId: sync_api_sync_pipes_pull
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/PipeSyncResponse'
-      tags:
-      - Cloud Sync
-      summary: Pull pipe configs from cloud
-  /archive/init:
-    post:
-      description: POST /archive/init — initialize the archive system.
-      operationId: archive_archive_init
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ArchiveInitRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ArchiveInitResponse'
-      tags:
-      - Cloud Archive
-      summary: Initialize cloud archive
-  /archive/configure:
-    post:
-      description: POST /archive/configure — update retention or disable.
-      operationId: archive_archive_configure
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/ArchiveConfigureRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Cloud Archive
-      summary: Configure archive settings
-  /archive/status:
-    get:
-      description: GET /archive/status — return current state.
-      operationId: archive_archive_status
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ArchiveStatusResponse'
-      tags:
-      - Cloud Archive
-      summary: Get archive status
-  /archive/run:
-    post:
-      description: POST /archive/run — trigger an immediate archive run.
-      operationId: archive_archive_run
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: object
-      tags:
-      - Cloud Archive
-      summary: Run archive now
   /retention/configure:
     post:
       description: POST /retention/configure — enable/disable local retention, set days.
@@ -1696,43 +1035,8 @@ paths:
       tags:
       - Data Management
       summary: Delete data in time range
-      description: Permanently delete all captured data (frames, accessibility text, OCR fallback text, audio, etc.) within a time range.
-  /data/delete-device:
-    post:
-      description: Delete all locally-stored data that was synced from a specific remote device.
-      operationId: routes_data_delete_device_data_handler
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/DeleteDeviceDataRequest'
-        required: true
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/DeleteTimeRangeResponse'
-      tags:
-      - Data Management
-      summary: Delete device data
-  /data/device-storage:
-    get:
-      description: Get record counts per synced device.
-      operationId: routes_data_device_storage_handler
-      responses:
-        '200':
-          description: OK
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  $ref: '#/components/schemas/DeviceStorageEntry'
-      tags:
-      - Data Management
-      summary: Get device storage usage
+      description: Permanently delete all captured data (frames, accessibility text, OCR fallback text, etc.) within a time
+        range.
 components:
   schemas:
     AccessibilityNode:
@@ -1798,8 +1102,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/RecentText'
-        audio_summary:
-          $ref: '#/components/schemas/AudioSummary'
         total_frames:
           type: integer
         time_range:
@@ -1807,7 +1109,6 @@ components:
       required:
       - apps
       - recent_texts
-      - audio_summary
       - total_frames
       - time_range
     AddContentData:
@@ -1816,7 +1117,9 @@ components:
         content_type:
           type: string
         data:
-          $ref: '#/components/schemas/ContentData'
+          type: array
+          items:
+            $ref: '#/components/schemas/FrameContent'
       required:
       - content_type
       - data
@@ -1876,373 +1179,6 @@ components:
       - minutes
       - first_seen
       - last_seen
-    ArchiveConfigureRequest:
-      type: object
-      properties:
-        enabled:
-          nullable: true
-          type: boolean
-        retention_days:
-          nullable: true
-          type: integer
-      required:
-      - enabled
-      - retention_days
-    ArchiveInitRequest:
-      type: object
-      properties:
-        token:
-          type: string
-        retention_days:
-          nullable: true
-          type: integer
-      required:
-      - token
-      - retention_days
-    ArchiveInitResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-        machine_id:
-          type: string
-      required:
-      - success
-      - machine_id
-    ArchiveStatusResponse:
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        retention_days:
-          type: integer
-        watermark:
-          nullable: true
-          type: string
-        last_cleanup:
-          nullable: true
-          type: string
-        last_error:
-          nullable: true
-          type: string
-        storage_used:
-          type: integer
-        storage_limit:
-          type: integer
-        pending_count:
-          type: integer
-        is_uploading:
-          type: boolean
-        chunks_uploaded:
-          type: integer
-        media_files_uploaded:
-          type: integer
-        media_files_pending:
-          type: integer
-      required:
-      - enabled
-      - retention_days
-      - watermark
-      - last_cleanup
-      - last_error
-      - storage_used
-      - storage_limit
-      - pending_count
-      - is_uploading
-      - chunks_uploaded
-      - media_files_uploaded
-      - media_files_pending
-    AudioChunk:
-      type: object
-      properties:
-        id:
-          type: integer
-        file_path:
-          type: string
-        timestamp:
-          type: string
-          format: date-time
-      required:
-      - id
-      - file_path
-      - timestamp
-    AudioChunksResponse:
-      type: object
-      properties:
-        audio_chunk_id:
-          type: integer
-        start_time:
-          nullable: true
-          type: number
-        end_time:
-          nullable: true
-          type: number
-        file_path:
-          type: string
-        timestamp:
-          type: string
-          format: date-time
-      required:
-      - audio_chunk_id
-      - start_time
-      - end_time
-      - file_path
-      - timestamp
-    AudioContent:
-      type: object
-      properties:
-        chunk_id:
-          type: integer
-        transcription:
-          type: string
-        timestamp:
-          type: string
-          format: date-time
-        file_path:
-          type: string
-        offset_index:
-          type: integer
-        tags:
-          type: array
-          items:
-            type: string
-        device_name:
-          type: string
-        device_type:
-          $ref: '#/components/schemas/DeviceType'
-        speaker:
-          $ref: '#/components/schemas/Speaker'
-        start_time:
-          nullable: true
-          type: number
-        end_time:
-          nullable: true
-          type: number
-      required:
-      - chunk_id
-      - transcription
-      - timestamp
-      - file_path
-      - offset_index
-      - tags
-      - device_name
-      - device_type
-      - speaker
-      - start_time
-      - end_time
-    AudioDevice:
-      type: object
-      properties:
-        name:
-          type: string
-        device_type:
-          $ref: '#/components/schemas/DeviceType'
-      required:
-      - name
-      - device_type
-    AudioDeviceControlRequest:
-      type: object
-      properties:
-        device_name:
-          type: string
-      required:
-      - device_name
-    AudioDeviceControlResponse:
-      type: object
-      properties:
-        success:
-          type: boolean
-        message:
-          type: string
-      required:
-      - success
-      - message
-    AudioEntry:
-      type: object
-      properties:
-        transcription:
-          type: string
-        device_name:
-          type: string
-        is_input:
-          type: boolean
-        audio_file_path:
-          type: string
-        duration_secs:
-          type: number
-        audio_chunk_id:
-          type: integer
-        speaker_id:
-          nullable: true
-          type: integer
-        speaker_name:
-          nullable: true
-          type: string
-        start_time:
-          nullable: true
-          type: number
-        end_time:
-          nullable: true
-          type: number
-      required:
-      - transcription
-      - device_name
-      - is_input
-      - audio_file_path
-      - duration_secs
-      - audio_chunk_id
-      - speaker_id
-      - speaker_name
-      - start_time
-      - end_time
-    AudioPipelineHealthInfo:
-      type: object
-      properties:
-        uptime_secs:
-          type: number
-        chunks_sent:
-          type: integer
-        chunks_channel_full:
-          type: integer
-        stream_timeouts:
-          type: integer
-        vad_passed:
-          type: integer
-        vad_rejected:
-          type: integer
-        vad_passthrough_rate:
-          type: number
-        avg_speech_ratio:
-          type: number
-        transcriptions_completed:
-          type: integer
-        transcriptions_empty:
-          type: integer
-        transcription_errors:
-          type: integer
-        db_inserted:
-          type: integer
-        total_words:
-          type: integer
-        words_per_minute:
-          type: number
-        chunks_received:
-          nullable: true
-          type: integer
-        process_errors:
-          nullable: true
-          type: integer
-        audio_level_rms:
-          nullable: true
-          type: number
-        audio_devices:
-          nullable: true
-          type: array
-          items:
-            type: string
-        transcription_mode:
-          nullable: true
-          type: string
-        transcription_paused:
-          nullable: true
-          type: boolean
-        segments_deferred:
-          nullable: true
-          type: integer
-        segments_batch_processed:
-          nullable: true
-          type: integer
-        batch_paused_reason:
-          nullable: true
-          type: string
-        meeting_detected:
-          nullable: true
-          type: boolean
-        meeting_app:
-          nullable: true
-          type: string
-      required:
-      - uptime_secs
-      - chunks_sent
-      - chunks_channel_full
-      - stream_timeouts
-      - vad_passed
-      - vad_rejected
-      - vad_passthrough_rate
-      - avg_speech_ratio
-      - transcriptions_completed
-      - transcriptions_empty
-      - transcription_errors
-      - db_inserted
-      - total_words
-      - words_per_minute
-    AudioResult:
-      type: object
-      properties:
-        audio_chunk_id:
-          type: integer
-        transcription:
-          type: string
-        timestamp:
-          type: string
-          format: date-time
-        file_path:
-          type: string
-        offset_index:
-          type: integer
-        transcription_engine:
-          type: string
-        tags:
-          type: array
-          items:
-            type: string
-        device_name:
-          type: string
-        device_type:
-          $ref: '#/components/schemas/DeviceType'
-        speaker:
-          $ref: '#/components/schemas/Speaker'
-        start_time:
-          nullable: true
-          type: number
-        end_time:
-          nullable: true
-          type: number
-      required:
-      - audio_chunk_id
-      - transcription
-      - timestamp
-      - file_path
-      - offset_index
-      - transcription_engine
-      - tags
-      - device_name
-      - device_type
-      - speaker
-      - start_time
-      - end_time
-    AudioSummary:
-      type: object
-      properties:
-        segment_count:
-          type: integer
-        speakers:
-          type: array
-          items:
-            $ref: '#/components/schemas/SpeakerSummary'
-      required:
-      - segment_count
-      - speakers
-    AudioTranscription:
-      type: object
-      properties:
-        transcription:
-          type: string
-        transcription_engine:
-          type: string
-      required:
-      - transcription
-      - transcription_engine
     BoundsResponse:
       type: object
       properties:
@@ -2259,84 +1195,6 @@ components:
       - top
       - width
       - height
-    BulkDeleteMeetingsRequest:
-      type: object
-      properties:
-        ids:
-          type: array
-          items:
-            type: integer
-      required:
-      - ids
-    CloudSearchMetadata:
-      description: Metadata about cloud search to include in responses.
-      type: object
-      properties:
-        cloudSearchAvailable:
-          type: boolean
-        cloudHasRelevantData:
-          type: boolean
-        cloudQueryHint:
-          nullable: true
-          type: string
-        status:
-          $ref: '#/components/schemas/CloudStatus'
-      required:
-      - cloudSearchAvailable
-      - cloudHasRelevantData
-      - cloudQueryHint
-      - status
-    CloudStatus:
-      type: string
-      enum:
-      - available
-      - disabled
-      - not_initialized
-      - error
-    ContentData:
-      oneOf:
-      - type: array
-        items:
-          type: object
-          properties:
-            file_path:
-              type: string
-            timestamp:
-              nullable: true
-              type: string
-              format: date-time
-            app_name:
-              nullable: true
-              type: string
-            window_name:
-              nullable: true
-              type: string
-            ocr_results:
-              nullable: true
-              type: array
-              items:
-                $ref: '#/components/schemas/OCRResult'
-            tags:
-              nullable: true
-              type: array
-              items:
-                type: string
-          required:
-          - file_path
-          - timestamp
-          - app_name
-          - window_name
-          - ocr_results
-          - tags
-      - type: object
-        properties:
-          transcription:
-            type: string
-          transcription_engine:
-            type: string
-        required:
-        - transcription
-        - transcription_engine
     ContentItem:
       oneOf:
       - type: object
@@ -2395,57 +1253,6 @@ components:
             - browser_url
             - focused
             - device_name
-        required:
-        - type
-        - content
-      - type: object
-        properties:
-          type:
-            type: string
-            enum:
-            - Audio
-          content:
-            type: object
-            properties:
-              chunk_id:
-                type: integer
-              transcription:
-                type: string
-              timestamp:
-                type: string
-                format: date-time
-              file_path:
-                type: string
-              offset_index:
-                type: integer
-              tags:
-                type: array
-                items:
-                  type: string
-              device_name:
-                type: string
-              device_type:
-                $ref: '#/components/schemas/DeviceType'
-              speaker:
-                $ref: '#/components/schemas/Speaker'
-              start_time:
-                nullable: true
-                type: number
-              end_time:
-                nullable: true
-                type: number
-            required:
-            - chunk_id
-            - transcription
-            - timestamp
-            - file_path
-            - offset_index
-            - tags
-            - device_name
-            - device_type
-            - speaker
-            - start_time
-            - end_time
         required:
         - type
         - content
@@ -2605,13 +1412,11 @@ components:
       type: string
       enum:
       - Screen
-      - Audio
     ContentType:
       type: string
       enum:
       - all
       - ocr
-      - audio
       - input
       - accessibility
       - memory
@@ -2654,20 +1459,6 @@ components:
       - api_url
       - api_key
       - timeout_ms
-    DeleteDeviceDataRequest:
-      type: object
-      properties:
-        machine_id:
-          type: string
-      required:
-      - machine_id
-    DeleteSpeakerRequest:
-      type: object
-      properties:
-        id:
-          type: integer
-      required:
-      - id
     DeleteTimeRangeRequest:
       type: object
       properties:
@@ -2687,10 +1478,6 @@ components:
           type: integer
         ocr_deleted:
           type: integer
-        audio_transcriptions_deleted:
-          type: integer
-        audio_chunks_deleted:
-          type: integer
         video_chunks_deleted:
           type: integer
         accessibility_deleted:
@@ -2699,46 +1486,13 @@ components:
           type: integer
         video_files_deleted:
           type: integer
-        audio_files_deleted:
-          type: integer
       required:
       - frames_deleted
       - ocr_deleted
-      - audio_transcriptions_deleted
-      - audio_chunks_deleted
       - video_chunks_deleted
       - accessibility_deleted
       - ui_events_deleted
       - video_files_deleted
-      - audio_files_deleted
-    DeviceControl:
-      type: object
-      properties:
-        is_running:
-          type: boolean
-        is_paused:
-          type: boolean
-      required:
-      - is_running
-      - is_paused
-    DeviceStorageEntry:
-      type: object
-      properties:
-        machine_id:
-          type: string
-        frames:
-          type: integer
-        audio_chunks:
-          type: integer
-      required:
-      - machine_id
-      - frames
-      - audio_chunks
-    DeviceType:
-      type: string
-      enum:
-      - Input
-      - Output
     Element:
       description: A single screen content element (accessibility node or OCR fallback word/block)
       type: object
@@ -2972,10 +1726,6 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/OCREntry'
-        audio_entries:
-          type: array
-          items:
-            $ref: '#/components/schemas/AudioEntry'
       required:
       - frame_id
       - timestamp
@@ -2983,7 +1733,6 @@ components:
       - fps
       - machine_id
       - ocr_entries
-      - audio_entries
     FrameElementsQuery:
       type: object
       properties:
@@ -3034,16 +1783,6 @@ components:
           type: boolean
       required:
       - redact_pii
-    GetSimilarSpeakersRequest:
-      type: object
-      properties:
-        speaker_id:
-          type: integer
-        limit:
-          type: integer
-      required:
-      - speaker_id
-      - limit
     GetTagsBatchRequest:
       type: object
       properties:
@@ -3064,22 +1803,6 @@ components:
               type: string
       required:
       - tags
-    GetUnnamedSpeakersRequest:
-      type: object
-      properties:
-        limit:
-          type: integer
-        offset:
-          type: integer
-        speaker_ids:
-          nullable: true
-          type: array
-          items:
-            type: integer
-      required:
-      - limit
-      - offset
-      - speaker_ids
     HealthCheckResponse:
       type: object
       properties:
@@ -3091,20 +1814,11 @@ components:
           nullable: true
           type: string
           format: date-time
-        last_audio_timestamp:
-          nullable: true
-          type: string
-          format: date-time
         frame_status:
-          type: string
-        audio_status:
           type: string
         message:
           type: string
         verbose_instructions:
-          nullable: true
-          type: string
-        device_status_details:
           nullable: true
           type: string
         monitors:
@@ -3114,15 +1828,11 @@ components:
             type: string
         pipeline:
           $ref: '#/components/schemas/PipelineHealthInfo'
-        audio_pipeline:
-          $ref: '#/components/schemas/AudioPipelineHealthInfo'
         accessibility:
           $ref: '#/components/schemas/TreeWalkerSnapshot'
         pool_stats:
           $ref: '#/components/schemas/PoolHealthInfo'
         vision_db_write_stalled:
-          type: boolean
-        audio_db_write_stalled:
           type: boolean
         drm_content_paused:
           type: boolean
@@ -3138,14 +1848,10 @@ components:
       - status
       - status_code
       - last_frame_timestamp
-      - last_audio_timestamp
       - frame_status
-      - audio_status
       - message
       - verbose_instructions
-      - device_status_details
       - vision_db_write_stalled
-      - audio_db_write_stalled
       - drm_content_paused
       - schedule_paused
     InputContent:
@@ -3241,34 +1947,6 @@ components:
       - order
       - app_names
       - group
-    ListDeviceResponse:
-      type: object
-      properties:
-        name:
-          type: string
-        is_default:
-          type: boolean
-      required:
-      - name
-      - is_default
-    ListMeetingsRequest:
-      type: object
-      properties:
-        start_time:
-          nullable: true
-          type: string
-        end_time:
-          nullable: true
-          type: string
-        limit:
-          type: integer
-        offset:
-          type: integer
-      required:
-      - start_time
-      - end_time
-      - limit
-      - offset
     ListMemoriesQuery:
       type: object
       properties:
@@ -3311,48 +1989,6 @@ components:
       - offset
       - order_by
       - order_dir
-    MarkAsHallucinationRequest:
-      type: object
-      properties:
-        speaker_id:
-          type: integer
-      required:
-      - speaker_id
-    MeetingRecord:
-      type: object
-      properties:
-        id:
-          type: integer
-        meeting_start:
-          type: string
-        meeting_end:
-          nullable: true
-          type: string
-        meeting_app:
-          type: string
-        title:
-          nullable: true
-          type: string
-        attendees:
-          nullable: true
-          type: string
-        note:
-          nullable: true
-          type: string
-        detection_source:
-          type: string
-        created_at:
-          type: string
-      required:
-      - id
-      - meeting_start
-      - meeting_end
-      - meeting_app
-      - title
-      - attendees
-      - note
-      - detection_source
-      - created_at
     MemoryContent:
       type: object
       properties:
@@ -3497,25 +2133,6 @@ components:
       - frame_id
       - created_at
       - updated_at
-    MergeMeetingsRequest:
-      type: object
-      properties:
-        ids:
-          type: array
-          items:
-            type: integer
-      required:
-      - ids
-    MergeSpeakersRequest:
-      type: object
-      properties:
-        speaker_to_keep_id:
-          type: integer
-        speaker_to_merge_id:
-          type: integer
-      required:
-      - speaker_to_keep_id
-      - speaker_to_merge_id
     MergeVideosRequest:
       type: object
       properties:
@@ -3695,7 +2312,6 @@ components:
         - Custom
       - type: string
         enum:
-        - Unstructured
         - Tesseract
         - WindowsNative
         - AppleNative
@@ -3740,23 +2356,6 @@ components:
       - limit
       - offset
       - total
-    PipeSyncResponse:
-      description: Response from pipe sync operations.
-      type: object
-      properties:
-        success:
-          type: boolean
-        actions:
-          type: array
-          items:
-            type: string
-        errors:
-          type: array
-          items:
-            type: string
-      required:
-      - success
-      - actions
     PipelineHealthInfo:
       type: object
       properties:
@@ -3824,40 +2423,6 @@ components:
           type: string
       required:
       - query
-    ReassignSpeakerRequest:
-      type: object
-      properties:
-        audio_chunk_id:
-          type: integer
-        new_speaker_name:
-          type: string
-        propagate_similar:
-          type: boolean
-      required:
-      - audio_chunk_id
-      - new_speaker_name
-      - propagate_similar
-    ReassignSpeakerResponse:
-      type: object
-      properties:
-        new_speaker_id:
-          type: integer
-        new_speaker_name:
-          type: string
-        transcriptions_updated:
-          type: integer
-        embeddings_moved:
-          type: integer
-        old_assignments:
-          type: array
-          items:
-            $ref: '#/components/schemas/SpeakerOldAssignment'
-      required:
-      - new_speaker_id
-      - new_speaker_name
-      - transcriptions_updated
-      - embeddings_moved
-      - old_assignments
     RecentText:
       type: object
       properties:
@@ -4009,22 +2574,12 @@ components:
         max_length:
           nullable: true
           type: integer
-        speaker_ids:
-          nullable: true
-          type: array
-          items:
-            type: integer
         focused:
           nullable: true
           type: boolean
         browser_url:
           nullable: true
           type: string
-        speaker_name:
-          nullable: true
-          type: string
-        include_cloud:
-          type: boolean
         max_content_length:
           nullable: true
           type: integer
@@ -4047,11 +2602,8 @@ components:
       - include_frames
       - min_length
       - max_length
-      - speaker_ids
       - focused
       - browser_url
-      - speaker_name
-      - include_cloud
       - max_content_length
       - device_name
       - machine_id
@@ -4064,8 +2616,6 @@ components:
             $ref: '#/components/schemas/ContentItem'
         pagination:
           $ref: '#/components/schemas/PaginationInfo'
-        cloud:
-          $ref: '#/components/schemas/CloudSearchMetadata'
       required:
       - data
       - pagination
@@ -4126,55 +2676,6 @@ components:
             - device_name
         required:
         - OCR
-      - type: object
-        properties:
-          Audio:
-            type: object
-            properties:
-              audio_chunk_id:
-                type: integer
-              transcription:
-                type: string
-              timestamp:
-                type: string
-                format: date-time
-              file_path:
-                type: string
-              offset_index:
-                type: integer
-              transcription_engine:
-                type: string
-              tags:
-                type: array
-                items:
-                  type: string
-              device_name:
-                type: string
-              device_type:
-                $ref: '#/components/schemas/DeviceType'
-              speaker:
-                $ref: '#/components/schemas/Speaker'
-              start_time:
-                nullable: true
-                type: number
-              end_time:
-                nullable: true
-                type: number
-            required:
-            - audio_chunk_id
-            - transcription
-            - timestamp
-            - file_path
-            - offset_index
-            - transcription_engine
-            - tags
-            - device_name
-            - device_type
-            - speaker
-            - start_time
-            - end_time
-        required:
-        - Audio
       - type: object
         properties:
           UI:
@@ -4346,14 +2847,6 @@ components:
             - updated_at
         required:
         - Memory
-    SearchSpeakersRequest:
-      type: object
-      properties:
-        name:
-          nullable: true
-          type: string
-      required:
-      - name
     SetupRequest:
       type: object
       properties:
@@ -4361,142 +2854,10 @@ components:
           type: string
       required:
       - password
-    Speaker:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          type: string
-        metadata:
-          type: string
-      required:
-      - id
-      - name
-      - metadata
-    SpeakerOldAssignment:
-      type: object
-      properties:
-        transcription_id:
-          type: integer
-        old_speaker_id:
-          type: integer
-      required:
-      - transcription_id
-      - old_speaker_id
-    SpeakerSummary:
-      type: object
-      properties:
-        name:
-          type: string
-        segment_count:
-          type: integer
-      required:
-      - name
-      - segment_count
-    StartMeetingRequest:
-      type: object
-      properties:
-        app:
-          nullable: true
-          type: string
-        title:
-          nullable: true
-          type: string
-        attendees:
-          nullable: true
-          type: string
-      required:
-      - app
-      - title
-      - attendees
-    SyncDownloadRequest:
-      description: Request to download data from other devices.
-      type: object
-      properties:
-        hours:
-          type: integer
-      required:
-      - hours
-    SyncDownloadResponse:
-      description: Response from download operation.
-      type: object
-      properties:
-        success:
-          type: boolean
-        blobs_downloaded:
-          type: integer
-        records_imported:
-          type: integer
-      required:
-      - success
-      - blobs_downloaded
-      - records_imported
-    SyncInitRequest:
-      description: Request to initialize sync at runtime.
-      type: object
-      properties:
-        token:
-          type: string
-        password:
-          type: string
-        machine_id:
-          nullable: true
-          type: string
-        sync_interval_secs:
-          nullable: true
-          type: integer
-      required:
-      - token
-      - password
-      - machine_id
-      - sync_interval_secs
-    SyncInitResponse:
-      description: Response from sync initialization.
-      type: object
-      properties:
-        success:
-          type: boolean
-        is_new_user:
-          type: boolean
-        machine_id:
-          type: string
-      required:
-      - success
-      - is_new_user
-      - machine_id
-    SyncStatusResponse:
-      description: Response for sync status.
-      type: object
-      properties:
-        enabled:
-          type: boolean
-        is_syncing:
-          type: boolean
-        last_sync:
-          nullable: true
-          type: string
-        last_error:
-          nullable: true
-          type: string
-        machine_id:
-          nullable: true
-          type: string
-        last_download_at:
-          nullable: true
-          type: string
-      required:
-      - enabled
-      - is_syncing
-      - last_sync
-      - last_error
-      - machine_id
-      - last_download_at
     TagContentType:
       type: string
       enum:
       - vision
-      - audio
     TextBounds:
       type: object
       properties:
@@ -4764,22 +3125,6 @@ components:
       - app_switch
       - window_focus
       - clipboard
-    UndoSpeakerReassignRequest:
-      type: object
-      properties:
-        old_assignments:
-          type: array
-          items:
-            $ref: '#/components/schemas/SpeakerOldAssignment'
-      required:
-      - old_assignments
-    UndoSpeakerReassignResponse:
-      type: object
-      properties:
-        restored:
-          type: integer
-      required:
-      - restored
     UnlockRequest:
       type: object
       properties:
@@ -4787,34 +3132,6 @@ components:
           type: string
       required:
       - password
-    UpdateMeetingRequest:
-      type: object
-      properties:
-        meeting_start:
-          nullable: true
-          type: string
-        meeting_end:
-          nullable: true
-          type: string
-        title:
-          nullable: true
-          type: string
-        attendees:
-          nullable: true
-          type: string
-        note:
-          nullable: true
-          type: string
-        meeting_app:
-          nullable: true
-          type: string
-      required:
-      - meeting_start
-      - meeting_end
-      - title
-      - attendees
-      - note
-      - meeting_app
     UpdateMemoryRequest:
       type: object
       properties:
@@ -4837,21 +3154,6 @@ components:
       - tags
       - importance
       - source_context
-    UpdateSpeakerRequest:
-      type: object
-      properties:
-        id:
-          type: integer
-        name:
-          nullable: true
-          type: string
-        metadata:
-          nullable: true
-          type: string
-      required:
-      - id
-      - name
-      - metadata
     ValidateMediaParams:
       type: object
       properties:
@@ -4883,31 +3185,21 @@ components:
       - name
 tags:
 - name: Search
-  description: Search through captured screen and audio content
+  description: Search through captured screen content
 - name: Frames
   description: Access captured screenshots and their extracted text
 - name: Elements
   description: Query captured UI accessibility tree data
-- name: Audio
-  description: Manage audio recording devices
 - name: Vision
   description: Manage screen capture monitors
-- name: Meetings
-  description: Detected and manual meeting transcriptions
-- name: Speakers
-  description: Speaker identification and management
 - name: Memories
   description: AI-extracted knowledge from screen activity
 - name: Tags
-  description: Tag content items for organization
+  description: Tag frames for organization
 - name: Activity
   description: Activity summaries and analytics
 - name: Vault
   description: Encrypt/decrypt all data at rest
-- name: Cloud Sync
-  description: Sync data across devices via cloud
-- name: Cloud Archive
-  description: Archive old data to cloud storage
 - name: Data Retention
   description: Auto-delete old data locally
 - name: Data Management
