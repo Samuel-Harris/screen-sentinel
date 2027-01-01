@@ -16,10 +16,6 @@ import { installAuthInterceptor } from "../auth-guard";
 import { normalizeAppUser } from "@/lib/app-entitlement";
 import { screenpipeWebUrl } from "@/lib/web-url";
 import type { SourceCitation } from "@/lib/source-citations";
-import type {
-	EnterpriseAppUpdatePolicy,
-	EnterpriseInstallMetadata,
-} from "@ee/lib/app-update-policy";
 import { type FontSize, applyFontSize } from "@/lib/utils/font-size";
 export type VadSensitivity = "low" | "medium" | "high";
 
@@ -322,10 +318,6 @@ export type Settings = SettingsStore & {
 			address: string;
 			label?: string;
 		}>;
-		/** Enterprise app-update policy fetched from the admin dashboard. */
-		enterpriseAppUpdatePolicy?: EnterpriseAppUpdatePolicy;
-		/** Local install/update-manager detection for enterprise fleet reporting. */
-		enterpriseInstallMetadata?: EnterpriseInstallMetadata;
 		/** Enable recording schedule — when on, recording only runs during defined time ranges */
 		scheduleEnabled?: boolean;
 	/** Per-day-of-week time ranges defining when recording is active */
