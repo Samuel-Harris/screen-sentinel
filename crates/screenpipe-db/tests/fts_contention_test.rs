@@ -60,7 +60,7 @@ mod fts_contention_tests {
                 Some(ts),
                 i as i64,
                 &windows,
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -227,7 +227,7 @@ mod fts_contention_tests {
                         Some(Utc::now()),
                         (1000 + i) as i64,
                         &windows,
-                        Arc::new(OcrEngine::Tesseract),
+                        Arc::new(OcrEngine::AppleNative),
                     )
                     .await
                     .unwrap();

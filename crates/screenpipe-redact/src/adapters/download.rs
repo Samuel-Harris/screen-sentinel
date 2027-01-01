@@ -32,7 +32,8 @@ mod tests {
         let url = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move {
             let (mut socket, _) = listener.accept().await.unwrap();
-            socket.read(&mut [0; 4096]).await.unwrap();
+            let request_bytes = socket.read(&mut [0; 4096]).await.unwrap();
+            assert!(request_bytes > 0);
             // A paused clock jumps to the next timer whenever nothing else can
             // run, which during the connect is the connect timeout.
             tokio::time::pause();

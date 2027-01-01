@@ -35,10 +35,4 @@ default = ["security"]
 security = ["dep:regex", "dep:lazy_static"]
 
 [target.'cfg(target_os = "macos")'.dependencies]
-# accessibility-sys = "0.1.3"
-accessibility-sys = { git = "https://github.com/eiz/accessibility.git", rev = "173e898d4a52ee0afe0224ecb458d324057856e7" }
-# accessibility = "0.1.6"
-accessibility = { git = "https://github.com/eiz/accessibility.git", rev = "173e898d4a52ee0afe0224ecb458d324057856e7" }
-
-core-foundation = "0.10"
 core-graphics = { version = "0.24.0", features = ["highsierra"] }

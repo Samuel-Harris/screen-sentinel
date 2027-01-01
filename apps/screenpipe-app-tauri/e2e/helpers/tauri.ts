@@ -13,7 +13,6 @@ export type OSPermissionStatus = "notNeeded" | "empty" | "granted" | "denied";
 
 export interface OSPermissionsCheck {
   screenRecording: OSPermissionStatus;
-  microphone: OSPermissionStatus;
   accessibility: OSPermissionStatus;
 }
 

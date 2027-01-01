@@ -216,6 +216,7 @@ fn quiet_activity_window_ms(visual_check_interval: Duration) -> u64 {
     quiet_ms.min(u64::MAX as u128) as u64
 }
 
+#[allow(clippy::too_many_arguments)]
 fn should_run_visual_check(
     trigger: &Option<CaptureTrigger>,
     visual_check_enabled: bool,
@@ -1552,7 +1553,6 @@ async fn push_to_hot_cache(
         capture_trigger: trigger.as_str().into(),
         offset_index: 0,
         fps: 0.033,
-        machine_id: None,
     };
     cache.push_frame(hot).await;
 }

@@ -48,7 +48,6 @@ export interface DeviceFrameResponse {
 	fps: number;
 	metadata: DeviceMetadata;
 	audio: AudioData[];
-	machine_id?: string;
 }
 
 export interface DeviceMetadata {
@@ -1021,11 +1020,8 @@ export default function Timeline({ embedded = false }: { embedded?: boolean }) {
 						startAndEndDates={startAndEndDates}
 						onDateChange={handleDateChange}
 						onJumpToday={handleJumpToday}
-						// Embedded timeline no longer renders a search button
-						// here — the AppSidebar's top bar (next to the macOS
-						// traffic lights) owns search now and emits an
-						// `open-search` event that the listener below picks
-						// up. Standalone timeline window keeps its button.
+						// The home page has its own search button, so the
+						// embedded timeline would show a second one.
 						onSearchClick={
 							embedded
 								? undefined

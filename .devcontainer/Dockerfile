@@ -5,7 +5,9 @@ FROM mcr.microsoft.com/devcontainers/base:ubuntu-22.04
 USER vscode
 
 # Install Rust
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y
+COPY rust-toolchain.toml /tmp/
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
+    sh -s -- -y --default-toolchain "$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)"
 
 # Update package lists and install dependencies
 RUN sudo apt-get update && sudo apt-get install -y \
@@ -18,7 +20,6 @@ RUN sudo apt-get update && sudo apt-get install -y \
     libavdevice-dev \
     libssl-dev \
     libxdo-dev \
-    libsdl2-dev \
     libclang-dev \
     libxtst-dev \
     libx11-dev \
@@ -29,8 +30,12 @@ RUN sudo apt-get update && sudo apt-get install -y \
     libxi-dev \
     libsoup-3.0-0 \
     libgl1-mesa-dev \
-    libasound2-dev \
-    libpulse-dev \
+    libpipewire-0.3-dev \
+    libgbm-dev \
+    libegl-dev \
+    libwayland-dev \
+    libxcb1-dev \
+    libdbus-1-dev \
     curl \
     desktop-file-utils \
     dbus-x11 \
@@ -42,8 +47,6 @@ RUN sudo apt-get update && sudo apt-get install -y \
     zlib1g-dev \
     libonig-dev \
     libayatana-appindicator3-dev \
-    libsamplerate-dev \
-    libwebrtc-audio-processing-dev \
     libgtk-3-dev \
     libwebkit2gtk-4.1-dev \
     librsvg2-dev \
@@ -59,9 +62,6 @@ RUN sudo apt-get update && sudo apt-get install -y \
     fonts-liberation \
     imagemagick \
     fonts-dejavu \
-    alsa-utils \
-    pulseaudio \
-    pulseaudio-utils \
     && sudo apt-get clean \
     && sudo rm -rf /var/lib/apt/lists/*
 

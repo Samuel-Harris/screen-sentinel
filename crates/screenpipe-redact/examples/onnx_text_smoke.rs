@@ -5,9 +5,9 @@
 //! End-to-end smoke test for the `v45_phase5_pruned` ONNX text redactor.
 //!
 //! Run with:
-//!   cargo run --example v45_phase3_smoke --features onnx-cpu
-//!   cargo run --example v45_phase3_smoke --features onnx-coreml   # macOS GPU
-//!   cargo run --example v45_phase3_smoke --features onnx-directml # Windows GPU
+//!   cargo run --example onnx_text_smoke --features onnx-cpu
+//!   cargo run --example onnx_text_smoke --features onnx-coreml   # macOS GPU
+//!   cargo run --example onnx_text_smoke --features onnx-directml # Windows GPU
 //!
 //! Expects the model at `~/.screenpipe/models/v45_phase5_pruned/`
 //! (model_quantized.onnx + tokenizer.json + config.json + remap.json).

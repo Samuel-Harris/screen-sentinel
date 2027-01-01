@@ -57,7 +57,7 @@ mod query_plan_tests {
                 Some(ts),
                 i as i64,
                 &windows,
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -402,7 +402,7 @@ mod query_plan_tests {
                 Some(Utc::now()),
                 0,
                 &windows,
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -455,7 +455,7 @@ mod query_plan_tests {
                 Some(Utc::now()),
                 999,
                 &windows,
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();

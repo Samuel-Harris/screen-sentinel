@@ -172,11 +172,11 @@
       "spec": "macos-ui-performance.spec.ts",
       "platforms": ["macos"],
       "layers": ["performance", "real-ui-e2e"],
-      "features": ["timeline", "audio-device-health"],
+      "features": ["timeline"],
       "criticality": "medium",
       "confidence": "conditional",
       "ux": "performance",
-      "notes": "macOS-only timeline/audio UI performance guards."
+      "notes": "macOS-only timeline UI performance guards."
     },
     {
       "spec": "main-overlay-visibility.spec.ts",

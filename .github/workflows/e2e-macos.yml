@@ -16,7 +16,7 @@ env:
 jobs:
   # ── Tier 1: GitHub hosted runner ──────────────────────────────────────────
   # Build CLI from source, start server, test API + health
-  # No screen recording or mic — tests what we can without permissions
+  # No screen recording — tests what we can without permissions
   e2e-hosted:
     name: macOS E2E (hosted)
     runs-on: macos-14  # M1, Sonoma
@@ -36,7 +36,10 @@ jobs:
           echo "memory:   $(sysctl -n hw.memsize | awk '{printf "%.0fGB", $1/1073741824}')"
 
       - name: Setup Rust
-        uses: dtolnay/rust-toolchain@stable
+        uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          cache: false
+          rustflags: ""
 
       - name: Rust cache
         # cache restore/save is an optimization only; a transient GHA cache

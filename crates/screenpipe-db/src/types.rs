@@ -59,7 +59,7 @@ impl StdError for DatabaseError {}
 
 /// Search result variants for different content types.
 ///
-/// Note: `UI` is for accessibility text traversal (accessibility table).
+/// Note: `UI` is for accessibility text traversal (stored in `frames`).
 /// `Input` is for user actions like clicks/keystrokes (ui_events table).
 #[derive(OaSchema, Debug, Serialize, Deserialize)]
 pub enum SearchResult {
@@ -190,7 +190,6 @@ pub struct FrameData {
     pub timestamp: DateTime<Utc>,
     pub offset_index: i64,
     pub fps: f64,
-    pub machine_id: Option<String>,
     pub ocr_entries: Vec<OCREntry>,
 }
 
@@ -323,29 +322,22 @@ pub struct VideoMetadata {
     pub name: Option<String>,
 }
 
-#[derive(OaSchema, Clone, Debug, Default, Serialize, Deserialize)]
+#[derive(OaSchema, Clone, Debug, Serialize, Deserialize)]
 pub enum OcrEngine {
-    #[default]
-    Tesseract,
     WindowsNative,
     AppleNative,
-    Custom(CustomOcrConfig),
+    /// Text that an API client read itself, with the engine name it gave.
+    Client(String),
 }
 
-#[derive(OaSchema, Debug, Clone, Serialize, Deserialize)]
-pub struct CustomOcrConfig {
-    pub api_url: String,
-    pub api_key: String,
-    pub timeout_ms: u64,
-}
-
-impl Default for CustomOcrConfig {
-    fn default() -> Self {
-        CustomOcrConfig {
-            api_url: "http://localhost:8000/ocr".to_string(),
-            api_key: "".to_string(),
-            timeout_ms: 5000,
-        }
+/// The name stored in `ocr_text.ocr_engine`.
+impl std::fmt::Display for OcrEngine {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::WindowsNative => "WindowsNative",
+            Self::AppleNative => "AppleNative",
+            Self::Client(name) => name,
+        })
     }
 }
 

@@ -144,7 +144,7 @@ mod tests {
             frame_id,
             "Hello, world!",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -158,7 +158,6 @@ mod tests {
                 None,
                 None,
                 Some("test"),
-                None,
                 None,
                 None,
                 None,
@@ -194,7 +193,7 @@ mod tests {
                 .insert_frame("test_device", None, None, Some(app), Some(""), false, None)
                 .await
                 .unwrap();
-            db.insert_ocr_text(id, text, "", Arc::new(OcrEngine::Tesseract))
+            db.insert_ocr_text(id, text, "", Arc::new(OcrEngine::AppleNative))
                 .await
                 .unwrap();
             id
@@ -207,7 +206,6 @@ mod tests {
                 ContentType::OCR,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -303,7 +301,6 @@ mod tests {
             content_type,
             100,
             0,
-            None,
             None,
             None,
             None,
@@ -416,7 +413,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
                 &["project:atlas".to_string()],
             )
             .await
@@ -484,7 +480,7 @@ mod tests {
             frame_id,
             "Hello from OCR",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -516,7 +512,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -528,7 +523,6 @@ mod tests {
                 ContentType::All,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -574,7 +568,7 @@ mod tests {
             frame_id1,
             "Hello from OCR 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -604,7 +598,7 @@ mod tests {
             frame_id2,
             "Hello from OCR 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -658,7 +652,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -675,7 +668,6 @@ mod tests {
                 0,
                 Some(start_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -709,7 +701,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -725,7 +716,6 @@ mod tests {
                 0,
                 Some(start_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -768,7 +758,7 @@ mod tests {
             frame_id1,
             "Hello from OCR 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -796,7 +786,7 @@ mod tests {
             frame_id2,
             "Hello from OCR 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -812,7 +802,6 @@ mod tests {
                 0,
                 Some(mid_time),
                 Some(end_time),
-                None,
                 None,
                 None,
                 None,
@@ -877,7 +866,7 @@ mod tests {
             frame_id1,
             "Hello from frame 1",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -899,7 +888,7 @@ mod tests {
             frame_id2,
             "Hello from frame 2",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -918,7 +907,6 @@ mod tests {
                 None,
                 None,
                 Some("test_video"),
-                None,
                 None,
                 None,
                 None,
@@ -951,7 +939,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -976,7 +963,6 @@ mod tests {
                 None,
                 None,
                 Some("test_video"),
-                None,
                 None,
                 None,
                 None,
@@ -1038,7 +1024,7 @@ mod tests {
             frame_id,
             "Hello from OCR",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -1154,14 +1140,8 @@ mod tests {
         }
     }
 
-    /// No-op: accessibility and accessibility_fts tables were dropped by migration.
-    /// Kept as a stub so existing call sites don't need to be removed.
-    async fn index_accessibility_fts(_db: &DatabaseManager) {
-        // Tables dropped — nothing to index.
-    }
-
     // =========================================================================
-    // Accessibility table tests
+    // Accessibility text tests
     // =========================================================================
 
     #[tokio::test]
@@ -1177,15 +1157,12 @@ mod tests {
         .await
         .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search(
                 "Hello",
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1221,8 +1198,6 @@ mod tests {
             .await
             .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search_accessibility("", Some("Chrome"), None, None, None, 100, 0)
             .await
@@ -1241,8 +1216,6 @@ mod tests {
         db.insert_accessibility_text("Chrome", "GitHub", "github text", None)
             .await
             .unwrap();
-
-        index_accessibility_fts(&db).await;
 
         let results = db
             .search_accessibility("", None, Some("GitHub"), None, None, 100, 0)
@@ -1293,7 +1266,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1308,7 +1280,6 @@ mod tests {
                 0,
                 Some(mid),
                 Some(after),
-                None,
                 None,
                 None,
                 None,
@@ -1345,15 +1316,12 @@ mod tests {
             .await
             .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search(
                 "fox",
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1404,7 +1372,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1419,15 +1386,12 @@ mod tests {
             .await
             .unwrap();
 
-        index_accessibility_fts(&db).await;
-
         let results = db
             .search(
                 "nonexistentxyzquery",
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1461,7 +1425,6 @@ mod tests {
                 ContentType::All,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1511,7 +1474,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -1527,7 +1489,6 @@ mod tests {
     async fn test_content_type_ui_routes_to_accessibility() {
         let db = setup_test_db().await;
 
-        // Insert into accessibility table (not ui_monitoring)
         db.insert_accessibility_text(
             "DeprecatedApp",
             "DeprecatedWin",
@@ -1544,7 +1505,6 @@ mod tests {
                 ContentType::Accessibility,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -1602,8 +1562,6 @@ mod tests {
         assert_eq!(count, 3, "Should count all 3 accessibility entries");
 
         // FTS query count
-        index_accessibility_fts(&db).await;
-
         let count = db
             .count_search_results(
                 "nonexistent",

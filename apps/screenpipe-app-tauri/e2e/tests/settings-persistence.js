@@ -184,30 +184,11 @@ describe('Settings Persistence (S10)', () => {
         }
     });
 
-    it('should have OCR/language setting (S10.6)', async () => {
-        const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
-        const hasLang = pageText.includes('language') || pageText.includes('ocr') ||
-            pageText.includes('engine');
-        if (!hasLang) {
-            console.log('Warning: language/OCR setting not found');
-        }
-    });
-
     it('should have monitor/display setting (S3 proxy)', async () => {
         const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
         const hasMonitor = pageText.includes('monitor') || pageText.includes('display') ||
             pageText.includes('screen') || pageText.includes('capture');
         expect(hasMonitor).toBe(true);
-    });
-
-    it('should have audio device setting (S4 proxy)', async () => {
-        const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
-        const hasAudio = pageText.includes('audio') || pageText.includes('microphone') ||
-            pageText.includes('speaker') || pageText.includes('device');
-        // Audio settings should be on recording page
-        if (!hasAudio) {
-            console.log('Warning: audio device settings not found on recording page');
-        }
     });
 
     it('should have disk usage section (S9.6 proxy)', async () => {
@@ -299,7 +280,7 @@ describe('Settings Persistence (S10)', () => {
         expect(bodyText).not.toContain('Unhandled Runtime Error');
     });
 
-    it('should have disable audio toggle accessible (S4.8)', async () => {
+    it('should open recording settings without a runtime error', async () => {
         // Navigate to recording settings
         await browser.execute(() => { window.location.href = '/settings'; });
         await browser.pause(1000);
@@ -313,16 +294,6 @@ describe('Settings Persistence (S10)', () => {
             }
         });
         await browser.pause(1000);
-
-        const pageText = await browser.execute(() => document.body.innerText.toLowerCase());
-        const hasAudioToggle = pageText.includes('audio') &&
-            (pageText.includes('disable') || pageText.includes('enable') ||
-             pageText.includes('toggle') || pageText.includes('off'));
-        if (!hasAudioToggle) {
-            // Check if any toggle/switch elements exist near "audio"
-            const hasAudioSection = pageText.includes('audio');
-            console.log(`Audio section present: ${hasAudioSection}`);
-        }
 
         const bodyText = await browser.execute(() => document.body.innerText);
         expect(bodyText).not.toContain('Unhandled Runtime Error');

@@ -1,5 +1,6 @@
 # Linux desktop with AT-SPI2 for testing screenpipe accessibility
 # Access via browser at http://localhost:6080
+# Build from the repository root: docker build -f docker/linux-test/Dockerfile .
 FROM ubuntu:24.04
 
 ENV DEBIAN_FRONTEND=noninteractive
@@ -16,10 +17,11 @@ RUN apt-get update && apt-get install -y \
     # Build tools for Rust
     build-essential pkg-config curl git \
     # Screenpipe native deps
-    libssl-dev libasound2-dev libavcodec-dev libavformat-dev \
+    libssl-dev libavcodec-dev libavformat-dev \
     libavutil-dev libswresample-dev libavdevice-dev \
     libxdo-dev libdbus-1-dev libxcb1-dev libxcb-randr0-dev \
     libx11-dev libxi-dev libxtst-dev libclang-dev \
+    libpipewire-0.3-dev libgbm-dev libwayland-dev libegl-dev \
     # For clipboard/input testing
     xclip xsel xdotool \
     # Misc
@@ -28,8 +30,9 @@ RUN apt-get update && apt-get install -y \
     && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 # Install Rust
+COPY rust-toolchain.toml /tmp/
 RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | \
-    sh -s -- -y --default-toolchain stable
+    sh -s -- -y --default-toolchain "$(sed -n 's/^channel = "\(.*\)"$/\1/p' /tmp/rust-toolchain.toml)"
 ENV PATH="/root/.cargo/bin:${PATH}"
 
 # VNC setup - no password for local testing

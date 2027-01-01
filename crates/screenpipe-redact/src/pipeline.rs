@@ -17,11 +17,10 @@
 //!    [`RedactError::Unavailable`] or any transient error, the regex
 //!    output is returned. Never fall back to the unredacted input.
 //!
-//! Span coordinates returned by the pipeline refer to the **original**
-//! input — we re-anchor AI-detected spans by searching for them in
-//! the original text after the regex pass replaced their context.
-//! Substring search is fine here because we already know the AI
-//! produced a replacement — we just need offsets for the audit trail.
+//! `spans` lists only what the regex pass found, with offsets into the
+//! **original** input. The AI's hits show up in `redacted` but not in
+//! `spans`, because the AI reads the post-regex text and its offsets
+//! do not line up with the original.
 
 use std::future::Future;
 use std::sync::Arc;

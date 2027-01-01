@@ -32,46 +32,8 @@ jobs:
       with:
         bun-version: 1.3.10
 
-    - name: Install Scream on Windows
-      shell: powershell
-      run: |
-        $ErrorActionPreference = "Stop"
-        $screamUrl = "https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip"
-        for ($attempt = 1; $attempt -le 5; $attempt++) {
-          try {
-            Invoke-WebRequest -Uri $screamUrl -OutFile Scream4.0.zip
-            break
-          } catch {
-            if ($attempt -eq 5) { throw }
-            Write-Host "Scream download failed on attempt $attempt; retrying..."
-            Start-Sleep -Seconds (10 * $attempt)
-          }
-        }
-        Expand-Archive -Path Scream4.0.zip -DestinationPath Scream
-        openssl req -batch -verbose -x509 -newkey rsa -keyout ScreamCertificate.pvk -out ScreamCertificate.cer -nodes -extensions v3_req
-        openssl pkcs12 -export -nodes -in ScreamCertificate.cer -inkey ScreamCertificate.pvk -out ScreamCertificate.pfx -passout pass:
-
     - name: Set up MSVC
       uses: ilammy/msvc-dev-cmd@v1
-
-    - name: Sign and Install Scream Driver on Windows
-      shell: powershell
-      run: |
-        signtool sign /v /fd SHA256 /f ScreamCertificate.pfx Scream\Install\driver\x64\Scream.cat
-        Import-Certificate -FilePath ScreamCertificate.cer -CertStoreLocation Cert:\LocalMachine\root
-        Import-Certificate -FilePath ScreamCertificate.cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
-        Scream\Install\helpers\devcon-x64.exe install Scream\Install\driver\x64\Scream.inf *Scream
-      timeout-minutes: 5
-
-    - name: Start Windows Audio Service
-      shell: powershell
-      run: |
-        $service = Get-Service -Name audiosrv
-        if ($service.Status -ne 'Running') {
-          net start audiosrv
-        } else {
-          Write-Host "Audio service is already running"
-        }
 
     - name: Cache Windows build artifacts
       uses: actions/cache@v4
@@ -87,8 +49,6 @@ jobs:
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: x86_64-pc-windows-msvc
         cache-bin: false
@@ -161,8 +121,6 @@ jobs:
 
     - name: Build
       uses: tauri-apps/tauri-action@v0.5.17
-      env:
-        OPENBLAS_PATH: ${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/openblas
       with:
         args: "--no-sign --debug --no-bundle -- --features e2e"
         projectPath: "./apps/screenpipe-app-tauri"
@@ -323,20 +281,17 @@ jobs:
           ffmpeg pkg-config build-essential libglib2.0-dev \
           libgtk-3-dev libwebkit2gtk-4.1-dev clang cmake \
           libavutil-dev libavformat-dev libavfilter-dev libavdevice-dev \
-          libasound2-dev libxdo-dev \
-          g++ libssl-dev libsoup-3.0-0 libsdl2-dev libclang-dev libxtst-dev libx11-dev \
+          libxdo-dev \
+          g++ libssl-dev libsoup-3.0-0 libclang-dev libxtst-dev libx11-dev \
           libxext-dev libxrandr-dev libxinerama-dev libxcursor-dev \
           libxi-dev libgl1-mesa-dev mesa-utils libgl1-mesa-dri libegl1-mesa-dev \
-          libpulse-dev \
           curl desktop-file-utils xdg-utils dbus-x11 gsettings-desktop-schemas xvfb \
           x11-xserver-utils libsqlite3-dev libbz2-dev \
           zlib1g-dev libonig-dev libayatana-appindicator3-dev \
-          libsamplerate-dev libwebrtc-audio-processing-dev \
           webkit2gtk-driver librsvg2-dev \
           patchelf x11-utils x11-apps xdotool openbox xterm \
-          fonts-liberation imagemagick fonts-dejavu alsa-utils \
-          pulseaudio pulseaudio-utils libpipewire-0.3-dev \
-          libgbm-dev libwayland-dev libegl-dev libopenblas-dev mold
+          fonts-liberation imagemagick fonts-dejavu libpipewire-0.3-dev \
+          libgbm-dev libwayland-dev libegl-dev libxcb1-dev libdbus-1-dev mold
 
     - name: Verify GNOME settings schemas
       run: |
@@ -348,115 +303,9 @@ jobs:
         fi
         gsettings list-schemas | grep -qx 'org.gnome.system.proxy'
 
-    - name: Normalize OpenBLAS paths for antirez-asr-sys
-      run: |
-        set -euo pipefail
-        sudo mkdir -p /usr/lib/x86_64-linux-gnu/openblas/lib
-        sudo mkdir -p /usr/lib/x86_64-linux-gnu/openblas/include
-
-        # The apt cache action sometimes restores files onto disk without
-        # updating the dpkg database, so `dpkg -L libopenblas-dev` can come
-        # back empty. And the libopenblas layout differs across Ubuntu
-        # releases — 24.04 (noble) moved the real .so under /usr/lib/.../openblas-pthread/
-        # with update-alternatives managing the visible path. Find it by
-        # pattern across both layouts, and force a fresh install if nothing
-        # is on disk at all.
-        find_openblas_so() {
-          # Prefer the versioned SONAME (e.g. libopenblas.so.0 — the
-          # actual library file) over the unversioned libopenblas.so
-          # (typically managed by update-alternatives, points at the
-          # versioned file). If we pick the unversioned form as REAL_SO,
-          # the SONAME-based `ln -sf $REAL_SO /usr/.../$SONAME` below
-          # becomes `ln -sf X X` which removes X and creates a dangling
-          # symlink-to-self — `test -e` then fails the sanity check.
-          local versioned
-          versioned="$(find /usr/lib /usr/local/lib /lib 2>/dev/null \
-            -name 'libopenblas.so.*' -print 2>/dev/null | head -1)"
-          if [ -n "$versioned" ]; then
-            printf '%s\n' "$versioned"
-            return
-          fi
-          # Fallback: unversioned name. Rare on standard Ubuntu images
-          # but defended against self-symlinks below.
-          find /usr/lib /usr/local/lib /lib 2>/dev/null \
-            -name 'libopenblas.so' -print 2>/dev/null | head -1
-        }
-
-        REAL_SO="$(find_openblas_so)"
-        if [ -z "$REAL_SO" ]; then
-          echo "libopenblas not found on disk — forcing fresh install"
-          sudo apt-get update -qq
-          sudo apt-get install -y --reinstall libopenblas-dev
-          REAL_SO="$(find_openblas_so)"
-        fi
-        if [ -z "$REAL_SO" ]; then
-          echo "::error::libopenblas still not found after --reinstall"
-          dpkg -L libopenblas-dev 2>/dev/null | head -20 || true
-          find /usr/lib /usr/local/lib /lib -name 'libopenblas*' 2>/dev/null | head -20 || true
-          exit 1
-        fi
-        echo "libopenblas.so -> $REAL_SO"
-
-        REAL_A="$(find /usr/lib /usr/local/lib /lib -name 'libopenblas.a' 2>/dev/null | head -1 || true)"
-        [ -n "$REAL_A" ] && echo "libopenblas.a  -> $REAL_A"
-
-        sudo ln -sf "$REAL_SO" /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.so
-        [ -n "$REAL_A" ] && sudo ln -sf "$REAL_A" /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.a
-
-        # antirez-asr-sys emits `-l libopenblas` (double-lib) to match the Windows
-        # naming, but its build.rs doesn't add OPENBLAS_PATH/lib to the linker
-        # search path. Drop the symlink into /usr/lib/x86_64-linux-gnu/ — a
-        # standard search path — so mold resolves -llibopenblas.
-        sudo ln -sf "$REAL_SO" /usr/lib/x86_64-linux-gnu/liblibopenblas.so
-        [ -n "$REAL_A" ] && sudo ln -sf "$REAL_A" /usr/lib/x86_64-linux-gnu/liblibopenblas.a
-
-        # Runtime loader (ld.so) looks up the SONAME (`libopenblas.so.0`) in the
-        # default search path. The apt cache action restores the .so into the
-        # openblas-pthread/ subdir but may not install the ld.so.conf.d fragment
-        # or run ldconfig, so the binary exits 127 at startup with
-        # "error while loading shared libraries: libopenblas.so.0". Symlink the
-        # SONAME and the unsuffixed name into the default path.
-        SONAME="$(basename "$REAL_SO")"  # e.g. libopenblas.so.0
-        # Defensive: only create the SONAME / unversioned symlinks if
-        # the destination differs from REAL_SO. ln -sf to self removes
-        # the file before creating the link, leaving a dangling symlink
-        # — silent breakage that surfaces 100ms later as `test -e`
-        # exits 1. Belt-and-suspenders with the find_openblas_so fix
-        # above which already prefers the versioned file.
-        SONAME_DEST="/usr/lib/x86_64-linux-gnu/${SONAME}"
-        if [ "$REAL_SO" != "$SONAME_DEST" ]; then
-          sudo ln -sf "$REAL_SO" "$SONAME_DEST"
-        fi
-        UNVER_DEST="/usr/lib/x86_64-linux-gnu/libopenblas.so"
-        if [ "$REAL_SO" != "$UNVER_DEST" ]; then
-          sudo ln -sf "$REAL_SO" "$UNVER_DEST"
-        fi
-        sudo ldconfig
-
-        # Sanity check: the symlinks must be non-dangling (-e follows links).
-        test -e /usr/lib/x86_64-linux-gnu/liblibopenblas.so
-        test -e /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.so
-        test -e "/usr/lib/x86_64-linux-gnu/${SONAME}"
-        ldconfig -p | grep libopenblas || true
-        ls -la /usr/lib/x86_64-linux-gnu/liblibopenblas.* /usr/lib/x86_64-linux-gnu/libopenblas.* /usr/lib/x86_64-linux-gnu/openblas/lib/liblibopenblas.*
-        CBLAS_HEADER="$(find /usr/include /usr/lib -name cblas.h 2>/dev/null | head -n1 || true)"
-        if [ -z "$CBLAS_HEADER" ]; then
-          CBLAS_HEADER="$(dpkg -L libopenblas-dev | grep -m1 '/cblas\.h$' || true)"
-        fi
-        if [ -n "$CBLAS_HEADER" ]; then
-          CBLAS_DIR="$(dirname "$CBLAS_HEADER")"
-          sudo ln -sf "$CBLAS_HEADER" /usr/include/cblas.h
-          sudo ln -sf "$CBLAS_HEADER" /usr/lib/x86_64-linux-gnu/openblas/include/cblas.h
-          echo "C_INCLUDE_PATH=$CBLAS_DIR:/usr/include:/usr/lib/x86_64-linux-gnu/openblas/include:${C_INCLUDE_PATH:-}" >> "$GITHUB_ENV"
-          echo "CFLAGS=-I$CBLAS_DIR -I/usr/include -I/usr/lib/x86_64-linux-gnu/openblas/include ${CFLAGS:-}" >> "$GITHUB_ENV"
-        fi
-        echo "OPENBLAS_PATH=/usr/lib/x86_64-linux-gnu/openblas" >> "$GITHUB_ENV"
-
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: x86_64-unknown-linux-gnu
         cache-bin: false
@@ -501,8 +350,6 @@ jobs:
 
     - name: Build
       uses: tauri-apps/tauri-action@v0.5.17
-      env:
-        OPENBLAS_PATH: ${{ env.OPENBLAS_PATH }}
       with:
         args: "--no-sign --debug --no-bundle -- --features e2e"
         projectPath: "./apps/screenpipe-app-tauri"
@@ -520,7 +367,6 @@ jobs:
         export XDG_CONFIG_HOME="$HOME/.config"
         export XDG_DATA_HOME="$HOME/.local/share"
         export XDG_CACHE_HOME="$HOME/.cache"
-        export PULSE_SERVER=unix:${XDG_RUNTIME_DIR}/pulse/native
         export DISPLAY=:99
         export RECORD_VIDEO=1
 
@@ -569,8 +415,6 @@ jobs:
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
-        toolchain: stable
-        override: true
         rustflags: ""
         target: aarch64-apple-darwin
         cache-bin: false

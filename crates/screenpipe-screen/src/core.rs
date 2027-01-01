@@ -7,7 +7,6 @@ use crate::apple::perform_ocr_apple;
 use crate::capture_screenshot_by_window::{
     get_excluded_sck_window_ids, CapturedWindow, WindowFilters,
 };
-use crate::custom_ocr::perform_ocr_custom;
 use crate::frame_comparison::{FrameComparer, FrameComparisonConfig};
 use crate::metrics::PipelineMetrics;
 #[cfg(target_os = "windows")]
@@ -543,6 +542,10 @@ async fn process_window_ocr(
     })
 }
 
+#[cfg_attr(
+    not(any(target_os = "macos", target_os = "windows")),
+    allow(unused_variables)
+)]
 async fn perform_ocr_with_engine(
     ocr_engine: &OcrEngine,
     image: Arc<DynamicImage>,
@@ -555,7 +558,6 @@ async fn perform_ocr_with_engine(
         OcrEngine::AppleNative => {
             tokio::task::spawn_blocking(move || perform_ocr_apple(&image, &languages)).await?
         }
-        OcrEngine::Custom(config) => perform_ocr_custom(&image, languages, config).await,
         _ => anyhow::bail!("Unsupported OCR engine"),
     }
 }
@@ -690,7 +692,6 @@ pub struct WindowOcr {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::custom_ocr::CustomOcrConfig;
     use std::time::Duration;
 
     fn number(block: &HashMap<String, String>, key: &str) -> f64 {
@@ -754,7 +755,7 @@ mod tests {
             captured_at,
         };
 
-        let engine = OcrEngine::Custom(CustomOcrConfig::default());
+        let engine = OcrEngine::platform_default().unwrap_or(OcrEngine::AppleNative);
         let result = process_ocr_task(&raw, &engine, &[], ocr_cache)
             .await
             .expect("cached OCR path should not require a live OCR engine");

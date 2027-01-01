@@ -424,7 +424,7 @@ export function AccountSection() {
             <div className="px-3 py-2 rounded-lg border border-border/50">
               <p className="text-xs text-muted-foreground">
                 <span className="font-medium text-foreground">free tier:</span>{" "}
-                local whisper transcription (uses ~2GB RAM)
+                local capture, search &amp; timeline
               </p>
             </div>
           )}

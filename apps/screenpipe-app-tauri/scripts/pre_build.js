@@ -7,7 +7,6 @@ import { constants as fsConstants } from 'fs'
 import fs from 'fs/promises'
 import os from 'os'
 import path from 'path'
-import { setupOpenBlas } from './setup_openblas.js'
 import { downloadFile, find7z } from './find_tools.js'
 
 const originalCWD = process.cwd()
@@ -48,7 +47,6 @@ const config = {
 			'libavformat-dev',
 			'libavfilter-dev',
 			'libavdevice-dev', // FFMPEG
-			'libasound2-dev', // cpal
 			'libxdo-dev'
 		],
 		ffmpegName: 'ffmpeg-7.0.2-amd64-static',
@@ -466,8 +464,6 @@ if (platform == 'windows') {
 		}
 	}
 
-	exports.openBlas = await setupOpenBlas({ cwd, winArch })
-
 	// Copy VC143 CRT DLLs for Tauri bundle (required in CI; optional locally). Use arch matching current Windows (x64 or arm64).
 		const inCI = process.env.CI === 'true' || process.env.GITHUB_ACTIONS === 'true';
 		if (inCI) {
@@ -567,15 +563,6 @@ if (process.env.GITHUB_ENV) {
 		console.log('Adding ENV', ffmpeg)
 		await fs.appendFile(process.env.GITHUB_ENV, ffmpeg)
 	}
-	if (platform == 'macos') {
-		const embed_metal = 'WHISPER_METAL_EMBED_LIBRARY=ON'
-		await fs.appendFile(process.env.GITHUB_ENV, embed_metal)
-	}
-	if (platform == 'windows') {
-		const openblas = `OPENBLAS_PATH=${exports.openBlas}\n`
-		console.log('Adding ENV', openblas)
-		await fs.appendFile(process.env.GITHUB_ENV, openblas)
-	}
 }
 
 // --dev or --build
@@ -584,12 +571,8 @@ if (action?.includes('--build') || action?.includes('--dev')) {
 	process.chdir(path.join(cwd, '..'))
 	process.env['FFMPEG_DIR'] = exports.ffmpeg
 	if (platform === 'windows') {
-		process.env['OPENBLAS_PATH'] = exports.openBlas
 		process.env['LIBCLANG_PATH'] = exports.libClang
 		process.env['PATH'] = `${process.env['PATH']};${exports.cmake}`
-	}
-	if (platform == 'macos') {
-		process.env['WHISPER_METAL_EMBED_LIBRARY'] = 'ON'
 	}
 	await $`bun install`
 	await $`bunx tauri ${action.includes('--dev') ? 'dev' : 'build'}`

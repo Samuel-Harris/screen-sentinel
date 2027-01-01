@@ -8,25 +8,37 @@ on:
   push:
     paths:
       - '**.rs'
+      - '**.swift'
+      - '**.m'
+      - '**.ts'
+      - '**.tsx'
+      - '**.jsx'
+      - '**.css'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
+      - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
-      - '**/Info.plist'
-      - '**/*.entitlements'
-      - '**/entitlements*.plist'
+      - '**.plist'
+      - '**.entitlements'
   pull_request:
     paths:
       - '**.rs'
+      - '**.swift'
+      - '**.m'
+      - '**.ts'
+      - '**.tsx'
+      - '**.jsx'
+      - '**.css'
       - '**/Cargo.toml'
       - '**/Cargo.lock'
+      - 'rust-toolchain.toml'
       - '.github/workflows/ci.yml'
       - '.github/scripts/**'
       - 'scripts/check-strip-unused.sh'
-      - '**/Info.plist'
-      - '**/*.entitlements'
-      - '**/entitlements*.plist'
+      - '**.plist'
+      - '**.entitlements'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || github.ref }}
@@ -40,11 +52,11 @@ env:
 
 jobs:
   strip-unused:
-    # feature-map/01-strip-unused.md "Done when": no audio, meeting, sync,
-    # team, connect, Apple Intelligence, PostHog or Sentry crate in the
-    # engine or app tree, no removed modules or routes, no microphone
-    # usage description, no audio-input entitlement and no audio-capture
-    # API in source.
+    # No removed audio, sync, telemetry, OCR or redaction crate in either
+    # lockfile's tree, no microphone usage description, no audio-input
+    # entitlement, no audio-capture API in Rust, Swift or Objective-C, and no
+    # telemetry start-up, remote font, favicon or `screenpipe@latest` in the
+    # app's front end.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -70,8 +82,6 @@ jobs:
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -110,16 +120,9 @@ jobs:
         with:
           node-version: 22
 
-      - name: Install Rust
-        run: |
-          Invoke-WebRequest https://static.rust-lang.org/rustup/dist/x86_64-pc-windows-gnu/rustup-init.exe -OutFile rustup-init.exe
-          .\rustup-init.exe -y
-
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -283,8 +286,6 @@ jobs:
       - name: Set up Rust
         uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
-          toolchain: stable
-          override: true
           cache: true
           rustflags: ""
 
@@ -297,12 +298,10 @@ jobs:
 
           cargo_output="$(cargo --version 2>&1 || true)"
           if [[ "$cargo_output" == *"rustup-init"* || "$cargo_output" != cargo* ]]; then
-            curl --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain stable
+            curl --proto '=https' --tlsv1.2 --retry 5 --retry-connrefused -fsSL https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
             . "$HOME/.cargo/env"
           fi
 
-          rustup default stable
-          rustup override set stable
           cargo --version
           rustc --version
 
@@ -331,12 +330,7 @@ jobs:
         shell: bash
         env:
           DYLD_LIBRARY_PATH: /Users/runner/work/screenpipe/screenpipe/crates/screenpipe-screen/lib
-        # Only test vision package to avoid whisper-rs build issues on macOS CI
         run: cargo test -p screenpipe-screen test_apple_native_ocr
 
       - name: Run PII removal tests
         run: cargo test -p screenpipe-core pii_removal
-
-      # PII redaction tests skipped on macOS due to whisper-rs build issues
-      # - name: Run PII redaction tests
-      #   run: cargo test -p screenpipe-engine --lib pii_redaction_tests

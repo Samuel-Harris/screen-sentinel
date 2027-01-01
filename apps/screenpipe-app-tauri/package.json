@@ -31,7 +31,7 @@
     "prebuild": "bun scripts/pre_build.js",
     "tauri": "tauri",
     "tauri:build": "scripts/build_macos.sh",
-    "clean": "rm -rf out && cargo clean && rm -rf src-tauri/{screenpipe-*,ffmpeg*,openblas*,bun*,ollama*,ui_monitor*} node_modules"
+    "clean": "rm -rf out && cargo clean && rm -rf src-tauri/{screenpipe-*,ffmpeg*,bun*,ollama*,ui_monitor*} node_modules"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",

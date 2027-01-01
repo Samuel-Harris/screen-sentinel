@@ -66,12 +66,11 @@ async function expectDeniedPermissionRow(testId: string): Promise<void> {
     it("opens the recovery window with rows for missing macOS permissions", async function () {
       const permissions = await getPermissions(false);
       const screenOk = permissionIsOk(permissions.screenRecording);
-      const micOk = permissionIsOk(permissions.microphone);
       const accessibilityOk = permissionIsOk(permissions.accessibility);
 
       // Fully permissioned local machines auto-resume and close this surface,
       // which is correct behavior but not the CI scenario this spec targets.
-      if (screenOk && micOk) {
+      if (screenOk && accessibilityOk) {
         this.skip();
       }
 
@@ -87,10 +86,6 @@ async function expectDeniedPermissionRow(testId: string): Promise<void> {
 
       if (!screenOk) {
         await expectDeniedPermissionRow("permission-row-screen");
-      }
-
-      if (!micOk) {
-        await expectDeniedPermissionRow("permission-row-microphone");
       }
 
       if (!accessibilityOk) {
@@ -111,7 +106,7 @@ async function expectDeniedPermissionRow(testId: string): Promise<void> {
       const permissions = await getPermissions(false);
       if (
         permissionIsOk(permissions.screenRecording) &&
-        permissionIsOk(permissions.microphone)
+        permissionIsOk(permissions.accessibility)
       ) {
         this.skip();
       }

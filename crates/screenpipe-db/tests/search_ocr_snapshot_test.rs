@@ -53,7 +53,7 @@ mod tests {
             frame_id,
             "Hello from event-driven capture",
             "",
-            Arc::new(OcrEngine::Tesseract),
+            Arc::new(OcrEngine::AppleNative),
         )
         .await
         .unwrap();
@@ -65,7 +65,6 @@ mod tests {
                 ContentType::OCR,
                 100,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -131,7 +130,7 @@ mod tests {
                 frame_id,
                 &format!("pagination test item {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -144,7 +143,6 @@ mod tests {
                 ContentType::OCR,
                 2,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -179,7 +177,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -192,7 +189,6 @@ mod tests {
                 ContentType::OCR,
                 2,
                 4,
-                None,
                 None,
                 None,
                 None,
@@ -244,7 +240,7 @@ mod tests {
                 frame_id,
                 &format!("allbug ocr content number {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -271,7 +267,6 @@ mod tests {
                 ContentType::All,
                 2,
                 0,
-                None,
                 None,
                 None,
                 None,
@@ -331,7 +326,7 @@ mod tests {
                 frame_id,
                 &format!("pagebug screen text item {}", i),
                 "",
-                Arc::new(OcrEngine::Tesseract),
+                Arc::new(OcrEngine::AppleNative),
             )
             .await
             .unwrap();
@@ -368,7 +363,6 @@ mod tests {
                 None,
                 None,
                 None,
-                None,
             )
             .await
             .unwrap();
@@ -388,7 +382,6 @@ mod tests {
                 ContentType::All,
                 3,
                 3,
-                None,
                 None,
                 None,
                 None,

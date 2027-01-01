@@ -926,7 +926,6 @@ Rules:
             // App-specific defaults override RecordingSettings::default() where needed
             recording: screenpipe_config::RecordingSettings {
                 monitor_ids: vec!["default".to_string()],
-                use_pii_removal: true,
                 ignored_windows,
                 ..screenpipe_config::RecordingSettings::default()
             },

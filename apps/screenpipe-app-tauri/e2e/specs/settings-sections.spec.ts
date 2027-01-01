@@ -189,7 +189,7 @@ describe('Settings sections', () => {
   it('survives rapid section switching without a blank crash (Windows COM/DPI regression)', async () => {
     // Click through every section quickly — this has historically caused a white
     // blank render on Windows due to COM apartment threading issues (TESTING.md §14).
-    const sectionIds = ['general', 'recording', 'ai', 'display', 'shortcuts', 'speakers', 'privacy', 'storage'];
+    const sectionIds = ['general', 'recording', 'ai', 'display', 'shortcuts', 'privacy', 'storage'];
     for (const id of sectionIds) {
       const btn = await $(`[data-testid="settings-nav-${id}"]`);
       if (await btn.isExisting()) {

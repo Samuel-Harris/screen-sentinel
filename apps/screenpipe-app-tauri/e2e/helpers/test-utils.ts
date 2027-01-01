@@ -14,31 +14,6 @@ export function t(ms: number): number {
 }
 
 /**
- * Check if audio devices are available by hitting the health endpoint.
- * Returns false on CI runners that lack audio hardware.
- */
-export async function hasAudioDevices(): Promise<boolean> {
-  try {
-    const text = await browser.execute(() => document.body?.innerText || '');
-    // If the app loaded, check via fetch from the browser context
-    const result = await browser.executeAsync(
-      (done: (v: boolean) => void) => {
-        fetch('http://localhost:3030/health')
-          .then((r) => r.json())
-          .then((h) => {
-            const details = h?.device_status_details || '';
-            done(details.length > 0);
-          })
-          .catch(() => done(false));
-      }
-    );
-    return Boolean(result);
-  } catch {
-    return false;
-  }
-}
-
-/**
  * Wait for app to be ready (URL loaded, short pause for stores to settle).
  */
 export async function waitForAppReady(): Promise<void> {

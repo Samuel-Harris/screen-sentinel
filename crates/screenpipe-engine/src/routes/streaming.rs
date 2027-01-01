@@ -65,7 +65,6 @@ pub struct DeviceFrameResponse {
     pub offset_index: i64,
     pub fps: f64,
     pub metadata: DeviceMetadata,
-    pub machine_id: Option<String>,
 }
 
 #[derive(Debug, Serialize)]
@@ -100,7 +99,6 @@ impl From<TimeSeriesFrame> for StreamTimeSeriesResponse {
                             ocr_text: device_frame.metadata.ocr_text,
                             browser_url: device_frame.metadata.browser_url,
                         },
-                        machine_id: device_frame.machine_id,
                     }
                 })
                 .collect(),
@@ -125,7 +123,6 @@ pub(crate) fn create_time_series_frame(chunk: FrameData) -> TimeSeriesFrame {
                 ocr_text: device_data.text,
                 browser_url: device_data.browser_url,
             },
-            machine_id: chunk.machine_id.clone(),
         })
         .collect();
 
@@ -447,7 +444,6 @@ async fn handle_stream_frames_socket(
                                         ocr_text: hot_frame.ocr_text_preview.to_string(),
                                         browser_url: hot_frame.browser_url.as_deref().map(String::from),
                                     },
-                                    machine_id: hot_frame.machine_id.as_deref().map(String::from),
                                 }],
                             };
 
@@ -589,7 +585,6 @@ mod tests {
             timestamp: chrono::Utc::now(),
             offset_index: 0,
             fps: 0.5,
-            machine_id: None,
             ocr_entries,
         }
     }

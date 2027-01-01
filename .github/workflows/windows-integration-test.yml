@@ -27,9 +27,6 @@ jobs:
       with:
         node-version: 22
 
-    - name: Setup Bun
-      uses: oven-sh/setup-bun@v2
-
     - name: Set up Rust
       uses: actions-rust-lang/setup-rust-toolchain@v1
       with:
@@ -44,9 +41,6 @@ jobs:
     - name: Install dependencies
       shell: pwsh
       run: |
-        # openssl is preinstalled on the windows-2022 runner and already on PATH
-        # (e2e-test.yml mints the same Scream cert with no choco openssl). Installing
-        # it via choco breaks when slproweb.com 404s the latest OpenSSL installer.
         choco install ffmpeg
         echo "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
 
@@ -74,19 +68,11 @@ jobs:
         7z x $zipFile -o"apps/screenpipe-app-tauri/src-tauri/" -y
         Write-Host "ONNX Runtime extracted to $extractDir"
 
-    - name: Setup OpenBLAS
-      shell: pwsh
-      run: |
-        cd apps/screenpipe-app-tauri
-        bun scripts/setup_openblas.js
-        "OPENBLAS_PATH=${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/openblas" | Out-File -FilePath $env:GITHUB_ENV -Append
-
     - name: Build CLI
       env:
         RUSTFLAGS: "-C link-arg=/LTCG"
         ORT_STRATEGY: system
         ORT_LIB_LOCATION: ${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/onnxruntime-win-x64-1.22.0
-        OPENBLAS_PATH: ${{ github.workspace }}/apps/screenpipe-app-tauri/src-tauri/openblas
         # Use prebuilt NASM objects on Windows: https://aws.github.io/aws-lc-rs/requirements/windows.html#prebuilt-nasm-objects
         AWS_LC_SYS_PREBUILT_NASM: "1"
       run: cargo build --release -p screenpipe-engine --bin screenpipe --target x86_64-pc-windows-msvc
@@ -118,12 +104,6 @@ jobs:
         $ortDll = "apps\screenpipe-app-tauri\src-tauri\onnxruntime-win-x64-1.22.0\lib\onnxruntime.dll"
         if (Test-Path $ortDll) {
           Copy-DllIfMissing $ortDll $binDir
-        }
-        $openblasBin = "apps\screenpipe-app-tauri\src-tauri\openblas\bin"
-        if (Test-Path $openblasBin) {
-          Get-ChildItem "$openblasBin\*.dll" | ForEach-Object {
-            Copy-DllIfMissing $_.FullName $binDir
-          }
         }
         $arguments = @(
           "record",

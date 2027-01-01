@@ -256,7 +256,7 @@ let DEFAULT_SETTINGS: Settings = {
 			analyticsId: "",
 			devMode: false,
 			monitorIds: ["default"],
-			usePiiRemoval: false,
+			usePiiRemoval: true,
 			port: 3030,
 			dataDir: "default",
 			ignoredWindows: [

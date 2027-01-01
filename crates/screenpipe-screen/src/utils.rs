@@ -5,11 +5,9 @@
 use crate::capture_screenshot_by_window::{
     capture_all_visible_windows, CapturedWindow, WindowFilters,
 };
-use crate::custom_ocr::CustomOcrConfig;
 use crate::monitor::SafeMonitor;
 use image::DynamicImage;
 use image_compare::{Algorithm, Metric, Similarity};
-use screenpipe_db::CustomOcrConfig as DBCustomOcrConfig;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::time::{Duration, Instant};
 use tracing::{debug, warn};
@@ -18,7 +16,6 @@ use tracing::{debug, warn};
 pub enum OcrEngine {
     WindowsNative,
     AppleNative,
-    Custom(CustomOcrConfig),
 }
 
 /// This platform has no OCR engine.
@@ -41,9 +38,6 @@ impl From<OcrEngine> for screenpipe_db::OcrEngine {
         match val {
             OcrEngine::WindowsNative => screenpipe_db::OcrEngine::WindowsNative,
             OcrEngine::AppleNative => screenpipe_db::OcrEngine::AppleNative,
-            OcrEngine::Custom(config) => {
-                screenpipe_db::OcrEngine::Custom(DBCustomOcrConfig::from(config))
-            }
         }
     }
 }

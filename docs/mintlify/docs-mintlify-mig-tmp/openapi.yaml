@@ -113,12 +113,6 @@ paths:
           type: string
         in: query
         style: form
-      - name: machine_id
-        schema:
-          nullable: true
-          type: string
-        in: query
-        style: form
       responses:
         '200':
           description: OK
@@ -1446,19 +1440,6 @@ components:
       - tags
       - importance
       - frame_id
-    CustomOcrConfig:
-      type: object
-      properties:
-        api_url:
-          type: string
-        api_key:
-          type: string
-        timeout_ms:
-          type: integer
-      required:
-      - api_url
-      - api_key
-      - timeout_ms
     DeleteTimeRangeRequest:
       type: object
       properties:
@@ -1719,9 +1700,6 @@ components:
           type: integer
         fps:
           type: number
-        machine_id:
-          nullable: true
-          type: string
         ocr_entries:
           type: array
           items:
@@ -1731,7 +1709,6 @@ components:
       - timestamp
       - offset_index
       - fps
-      - machine_id
       - ocr_entries
     FrameElementsQuery:
       type: object
@@ -2295,24 +2272,12 @@ components:
       oneOf:
       - type: object
         properties:
-          Custom:
-            type: object
-            properties:
-              api_url:
-                type: string
-              api_key:
-                type: string
-              timeout_ms:
-                type: integer
-            required:
-            - api_url
-            - api_key
-            - timeout_ms
+          Client:
+            type: string
         required:
-        - Custom
+        - Client
       - type: string
         enum:
-        - Tesseract
         - WindowsNative
         - AppleNative
     Order:
@@ -2586,9 +2551,6 @@ components:
         device_name:
           nullable: true
           type: string
-        machine_id:
-          nullable: true
-          type: string
       required:
       - q
       - limit
@@ -2606,7 +2568,6 @@ components:
       - browser_url
       - max_content_length
       - device_name
-      - machine_id
     SearchResponse:
       type: object
       properties:
