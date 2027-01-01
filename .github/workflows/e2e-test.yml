@@ -80,7 +80,6 @@ jobs:
           apps/screenpipe-app-tauri/src-tauri/ffmpeg
           apps/screenpipe-app-tauri/src-tauri/vcredist
           apps/screenpipe-app-tauri/src-tauri/onnxruntime-win-x64-1.22.0
-          apps/screenpipe-app-tauri/src-tauri/bun-x86_64-pc-windows-msvc.exe
         key: Windows-e2e-artifacts-v2-${{ hashFiles('apps/screenpipe-app-tauri/scripts/pre_build.js') }}
         restore-keys: |
           Windows-e2e-artifacts-v2-
@@ -230,7 +229,7 @@ jobs:
       working-directory: ./apps/screenpipe-app-tauri
       env:
         RECORD_VIDEO: "true"
-        SCREENPIPE_E2E_SEED: "onboarding,no-audio"
+        SCREENPIPE_E2E_SEED: "onboarding"
       run: |
         bun run wdio run e2e/wdio.conf.ts --spec e2e/specs/windows-core-recording.spec.ts
 
@@ -493,7 +492,6 @@ jobs:
         path: |
           apps/screenpipe-app-tauri/src-tauri/ffmpeg
           apps/screenpipe-app-tauri/src-tauri/tesseract
-          apps/screenpipe-app-tauri/src-tauri/bun-x86_64-unknown-linux-gnu
         key: Linux-e2e-artifacts-v2-${{ hashFiles('apps/screenpipe-app-tauri/scripts/pre_build.js') }}
         restore-keys: |
           Linux-e2e-artifacts-v2-
@@ -613,7 +611,6 @@ jobs:
         path: |
           apps/screenpipe-app-tauri/src-tauri/ffmpeg-aarch64-apple-darwin
           apps/screenpipe-app-tauri/src-tauri/ffprobe-aarch64-apple-darwin
-          apps/screenpipe-app-tauri/src-tauri/bun-aarch64-apple-darwin
         key: macOS-e2e-artifacts-v2-${{ hashFiles('apps/screenpipe-app-tauri/scripts/pre_build.js') }}
         restore-keys: |
           macOS-e2e-artifacts-v2-
@@ -638,7 +635,6 @@ jobs:
     - name: Build
       uses: tauri-apps/tauri-action@v0.5.17
       env:
-        SCREENPIPE_RELEASE_TARGET: aarch64-apple-darwin
         # Bypass the billing gate in the e2e build so the suite exercises real
         # features; the dedicated gate spec re-enables it at runtime.
         NEXT_PUBLIC_SCREENPIPE_E2E: "true"

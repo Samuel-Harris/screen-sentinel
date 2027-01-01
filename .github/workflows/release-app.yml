@@ -166,14 +166,14 @@ jobs:
         include:
           # GitHub-hosted macOS 26 runner for Apple Silicon + Apple Intelligence
           - platform: ${{ needs.check_commit.outputs.macos_arm_runner || 'macos-latest' }}
-            args: "--target aarch64-apple-darwin --features metal,parakeet-mlx,rfdetr-mlx,redact-onnx-coreml"
+            args: "--target aarch64-apple-darwin --features rfdetr-mlx,redact-onnx-coreml"
             target: aarch64-apple-darwin
-            tauri-args: "--target aarch64-apple-darwin --features metal,parakeet-mlx,rfdetr-mlx,redact-onnx-coreml,official-build"
+            tauri-args: "--target aarch64-apple-darwin --features rfdetr-mlx,redact-onnx-coreml,official-build"
             os_type: "macos"
           - platform: "macos-26"
-            args: "--target x86_64-apple-darwin --features metal,redact-onnx-coreml"
+            args: "--target x86_64-apple-darwin --features redact-onnx-coreml"
             target: x86_64-apple-darwin
-            tauri-args: "--target x86_64-apple-darwin --features metal,redact-onnx-coreml,official-build"
+            tauri-args: "--target x86_64-apple-darwin --features redact-onnx-coreml,official-build"
             os_type: "macos"
           - platform: ${{ needs.check_commit.outputs.windows_runner || 'windows-2022' }}
             args: "--target x86_64-pc-windows-msvc"
@@ -547,8 +547,6 @@ jobs:
       - name: Run pre_build.js
         run: bun ./scripts/pre_build.js ${{ matrix.pre-build-args }}
         working-directory: ${{ github.workspace }}/apps/screenpipe-app-tauri
-        env:
-          SCREENPIPE_RELEASE_TARGET: ${{ matrix.target }}
 
       - name: Use production config for release
         shell: bash
@@ -686,11 +684,6 @@ jobs:
         shell: bash
         run: |
           ARGS="${{ matrix.tauri-args }}"
-          if [[ "${{ steps.detect-xcode.outputs.has_apple_intelligence }}" == "true" && "${{ matrix.target }}" == "aarch64-apple-darwin" ]]; then
-            # Apple Intelligence only works on aarch64 - the crate exports nothing on x86_64
-            ARGS=$(echo "$ARGS" | sed 's/--features \([^ ]*\)/--features \1,apple-intelligence/')
-            echo "🧠 Tauri build will include Apple Intelligence"
-          fi
           echo "args=$ARGS" >> $GITHUB_OUTPUT
           echo "Final tauri args: $ARGS"
 
@@ -928,7 +921,6 @@ jobs:
           # (CI=true causes hdiutil to skip the background/icon layout stage)
           # See: https://github.com/tauri-apps/tauri-action/issues/740
           CI: false
-          SCREENPIPE_RELEASE_TARGET: ${{ matrix.target }}
           # Fix std::filesystem availability - requires macOS 10.15+
           # whisper.cpp ggml uses std::filesystem::path which needs 10.15
           # All these vars needed to ensure cmake picks up the deployment target

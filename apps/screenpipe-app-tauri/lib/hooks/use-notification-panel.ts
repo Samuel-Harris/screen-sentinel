@@ -8,16 +8,12 @@ export interface NotificationAction {
   label: string;
   action: string;
   primary?: boolean;
-  // New fields for pipe notification actions
   id?: string;
-  type?: "pipe" | "api" | "deeplink" | "dismiss";
-  pipe?: string;
-  context?: Record<string, unknown>;
+  type?: "api" | "deeplink" | "dismiss";
   url?: string;
   method?: string;
   body?: Record<string, unknown>;
   toast?: string;
-  open_in_chat?: boolean;
 }
 
 export interface NotificationPayload {
@@ -27,7 +23,6 @@ export interface NotificationPayload {
   body: string;
   actions: NotificationAction[];
   autoDismissMs?: number;
-  pipe_name?: string;
 }
 
 export async function showNotificationPanel(

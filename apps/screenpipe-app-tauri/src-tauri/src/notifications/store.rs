@@ -16,7 +16,6 @@ pub struct NotificationHistoryEntry {
     pub notification_type: String,
     pub title: String,
     pub body: String,
-    pub pipe_name: Option<String>,
     pub timestamp: String,
     pub read: bool,
 }
