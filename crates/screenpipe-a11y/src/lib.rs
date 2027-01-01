@@ -4,7 +4,7 @@
 //! screenpipe-a11y: Cross-platform UI event capture for screenpipe
 //!
 //! This crate provides keyboard, mouse, and accessibility-based UI event capture
-//! as a third modality for screenpipe, complementing vision (OCR) and audio.
+//! as a second modality for screenpipe, complementing vision (OCR).
 //!
 //! ## Features
 //!

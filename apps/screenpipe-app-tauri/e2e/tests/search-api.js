@@ -125,21 +125,6 @@ describe('Search & API', () => {
         }
     });
 
-    it('should handle audio search (S4.1)', async () => {
-        const data = await browser.execute(async (base) => {
-            const res = await fetch(`${base}/search?limit=5&content_type=audio`);
-            return { ok: res.ok, status: res.status, data: await res.json() };
-        }, API_BASE);
-
-        expect(data.ok).toBe(true);
-        expect(data.data).toHaveProperty('data');
-        if (data.data.data && data.data.data.length > 0) {
-            console.log(`Audio results: ${data.data.data.length}`);
-        } else {
-            console.log('No audio results (may not be configured)');
-        }
-    });
-
     it('should have health with all expected fields (S8)', async () => {
         const health = await browser.execute(async (base) => {
             const res = await fetch(`${base}/health`);
@@ -148,7 +133,6 @@ describe('Search & API', () => {
 
         expect(health).toHaveProperty('status');
         expect(health).toHaveProperty('frame_status');
-        expect(health).toHaveProperty('audio_status');
         expect(health).toHaveProperty('status_code');
 
         // Verify frame_status is one of expected values

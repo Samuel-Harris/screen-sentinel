@@ -1156,12 +1156,7 @@ impl SettingsStore {
         data_dir: std::path::PathBuf,
     ) -> screenpipe_engine::RecordingConfig {
         let settings = self.to_recording_settings();
-        let mut config = screenpipe_engine::RecordingConfig::from_settings(
-            &settings,
-            data_dir,
-            Some("disabled"),
-        );
-        config.disable_audio = true;
+        let mut config = screenpipe_engine::RecordingConfig::from_settings(&settings, data_dir);
         // Resolve the API auth key from the seeded cache. The cache is populated
         // asynchronously by `recording::spawn_screenpipe` via the shared helper
         // (`screenpipe_engine::auth_key::resolve_api_auth_key`) — which is the

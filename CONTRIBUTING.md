@@ -38,7 +38,7 @@ before you begin:
 
 4. **build the project**:
    ```bash
-   cargo build --release --features metal,apple-intelligence
+   cargo build --release --features apple-intelligence
    ```
 
 5. **run screenpipe**:
@@ -50,7 +50,7 @@ before you begin:
    ```bash
    cd apps/screenpipe-app-tauri
    bun install
-   bun tauri build --features metal,apple-intelligence
+   bun tauri build --features apple-intelligence
    ```
 
 ### windows
@@ -256,7 +256,7 @@ for leak tracking, you can use the following command:
 ```bash
 cargo install cargo-instruments
 # tracking leaks over 60 minutes time limit
-cargo instruments -t Leaks --bin screenpipe --features metal --time-limit 600000 --open
+cargo instruments -t Leaks --bin screenpipe --time-limit 600000 --open
 ```
 
 then open the file in `target/release/instruments` using xcode -> open developer tool -> instruments.

@@ -51,11 +51,6 @@ type WindowsAudioInfo = {
   screamDevicePresent: boolean;
 };
 
-type HealthBody = {
-  status?: string;
-  audio_status?: string;
-};
-
 type TimeoutFetchResult = {
   ok: boolean;
   status: number;
@@ -417,10 +412,8 @@ $uniqueNames = @($names | Sort-Object -Unique)
       fetchJson(apiUrl(api, "/health")),
       fetchJson(apiUrl(api, "/audio/device/status")),
     ]);
-    const healthBody = health.body as HealthBody;
 
     expect(health.ok).toBe(true);
-    expect(typeof healthBody.audio_status).toBe("string");
     expect(deviceStatus.status).toBeGreaterThan(0);
     expect(deviceStatus.status).toBeLessThan(500);
     if (deviceStatus.ok) {

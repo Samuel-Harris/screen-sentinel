@@ -185,25 +185,12 @@ impl ServerCore {
         resource_monitor.start_monitoring(Duration::from_secs(30), None);
         start_sleep_monitor();
 
-        // The server still needs an audio manager. `to_recording_config` disables it.
-        let audio_manager = config
-            .to_audio_manager_builder(data_path.clone(), Vec::new())
-            .build(db.clone())
-            .await
-            .map_err(|e| {
-                let msg = format!("Failed to build audio manager: {}", e);
-                crate::health::set_boot_error(&msg);
-                msg
-            })?;
-
         // --- HTTP server ---
         let mut server = SCServer::new(
             db.clone(),
             SocketAddr::new(IpAddr::V4(config.listen_address), config.port),
             local_data_dir.clone(),
             config.disable_vision,
-            config.disable_audio,
-            Arc::new(audio_manager),
             config.use_pii_removal,
             config.video_quality.clone(),
         );
@@ -254,8 +241,6 @@ impl ServerCore {
         // FPS on the next tick).
         let high_fps_controller = Arc::new(
             screenpipe_engine::high_fps_controller::HighFpsController::new(
-                None,
-                config.hd_recording_default,
                 config.hd_recording_interval_ms,
             ),
         );

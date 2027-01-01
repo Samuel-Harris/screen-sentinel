@@ -6,7 +6,7 @@
 //!
 //! Extracted from `screenpipe-engine` so that both the engine binary and the
 //! `screenpipe-sdk` napi addon can run the same capture pipeline without the
-//! SDK pulling the engine's full dependency tree (audio, axum server, secrets,
+//! SDK pulling the engine's full dependency tree (axum server, secrets,
 //! etc.).
 //!
 //! The capture function — [`paired_capture::paired_capture`] — takes a

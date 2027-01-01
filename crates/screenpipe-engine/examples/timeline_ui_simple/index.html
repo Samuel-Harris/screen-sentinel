@@ -186,21 +186,6 @@
                 //     metadata.appendChild(ocrIcon);
                 // }
 
-                // device.audio.forEach(audio => {
-                //     const audioIcon = document.createElement('div');
-                //     audioIcon.className = 'icon';
-                //     audioIcon.innerHTML = `
-                //         ${audio.is_input ? '🎤' : '🔊'}
-                //         <div class="tooltip">
-                //             Device: ${audio.device_name}
-                //             Duration: ${audio.duration_secs}s
-                //             Offset: ${audio.start_offset}s
-                //             Transcription: ${audio.transcription}
-                //         </div>
-                //     `;
-                //     metadata.appendChild(audioIcon);
-                // });
-                
                 deviceFrame.appendChild(img);
                 // deviceFrame.appendChild(metadata);
                 devicesContainer.appendChild(deviceFrame);

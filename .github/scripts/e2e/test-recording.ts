@@ -2,27 +2,13 @@ import {
   suite, test, summary, screenshot, assertExists,
   assertHealthField, assertSearchResults, fetchJson,
   waitForHealth, sleep, HEALTH_URL, TIMEOUT_MEDIUM,
-  sel, IS_WINDOWS, IS_MACOS,
+  sel, IS_MACOS,
 } from "./lib";
 
 suite("recording pipeline");
 
 await test("health API up", () => waitForHealth(30));
 await test("OCR frames exist", () => assertSearchResults("ocr", 1));
-
-// Audio may not be available on all Windows machines
-if (IS_MACOS) {
-  await test("audio chunks exist", () => assertSearchResults("audio", 1));
-}
-if (IS_WINDOWS) {
-  await test("audio chunks (optional)", async () => {
-    try {
-      await assertSearchResults("audio", 1);
-    } catch {
-      console.log("(skipped: audio not configured)");
-    }
-  });
-}
 
 await test("frame timestamp exists", async () => {
   const health = await fetchJson(HEALTH_URL);
@@ -32,16 +18,6 @@ await test("frame timestamp exists", async () => {
   const age = (Date.now() - new Date(ts).getTime()) / 1000;
   if (age < -60) throw new Error(`frame timestamp in the future: ${Math.round(age)}s`);
 });
-
-if (IS_MACOS) {
-  await test("recent audio timestamp (<2min)", async () => {
-    const health = await fetchJson(HEALTH_URL);
-    const ts = health.last_audio_timestamp;
-    if (!ts) throw new Error("no last_audio_timestamp");
-    const age = (Date.now() - new Date(ts).getTime()) / 1000;
-    if (age > 120) throw new Error(`audio too old: ${Math.round(age)}s ago`);
-  });
-}
 
 await test("search returns text", async () => {
   const data = await fetchJson("http://localhost:3030/search?limit=1&content_type=ocr");
@@ -53,7 +29,6 @@ await test("health has expected fields", async () => {
   const health = await fetchJson(HEALTH_URL);
   // Verify core health fields exist
   if (!("frame_status" in health)) throw new Error("missing frame_status");
-  if (!("audio_status" in health)) throw new Error("missing audio_status");
   if (!("status_code" in health)) throw new Error("missing status_code");
 });
 
@@ -130,25 +105,6 @@ await test("search results have app context (S5.9)", async () => {
   }
 });
 
-// ── S4.1: Default audio device ──────────────────────────────────────────
-
-await test("audio device status reported (S4.1)", async () => {
-  const health = await fetchJson(HEALTH_URL);
-  if (!("audio_status" in health)) {
-    throw new Error("audio_status missing from health");
-  }
-  console.log(`  audio_status: ${health.audio_status}`);
-
-  // Check device_status_details for audio devices
-  const details = health.device_status_details ?? [];
-  if (Array.isArray(details)) {
-    const audioDevices = details.filter((d: any) =>
-      d?.type === "audio" || d?.device_type === "audio"
-    );
-    console.log(`  audio devices in health: ${audioDevices.length}`);
-  }
-});
-
 // ── S3.9: Queue stats ───────────────────────────────────────────────────
 
 await test("health has device status details (S3.9)", async () => {
@@ -209,17 +165,6 @@ await test("recording stable regardless of display config (S3.8)", async () => {
   } else {
     console.log("  recording stable, OCR producing results");
   }
-});
-
-// ── S4.6: Audio stream timeout recovery ──────────────────────────────────
-
-await test("audio status doesn't indicate timeout (S4.6)", async () => {
-  const health = await fetchJson(HEALTH_URL);
-  const audioStatus = String(health.audio_status ?? "");
-  if (audioStatus.toLowerCase().includes("timeout")) {
-    throw new Error(`audio stream timeout detected: ${audioStatus}`);
-  }
-  console.log(`  audio status: ${audioStatus} (no timeout)`);
 });
 
 await screenshot("03-recording");

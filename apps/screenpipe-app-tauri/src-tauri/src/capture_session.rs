@@ -120,7 +120,7 @@ impl CaptureSession {
             vision_task = Some(tokio::spawn(async move {
                 let mut shutdown_rx = shutdown_rx;
 
-                if let Err(e) = start_monitor_watcher(vm_spawn.clone(), None).await {
+                if let Err(e) = start_monitor_watcher(vm_spawn.clone()).await {
                     error!("Failed to start monitor watcher: {:?}", e);
                 }
                 info!("Monitor watcher started");

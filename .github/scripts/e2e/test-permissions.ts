@@ -22,7 +22,6 @@ if (IS_MACOS) {
   });
 
   await test("screen recording permission", () => assertHealthField("frame_status", "ok"));
-  await test("microphone permission", () => assertHealthField("audio_status", "ok"));
 
   await test("accessibility permission", async () => {
     const result = await tree();
