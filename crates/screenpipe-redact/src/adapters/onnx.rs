@@ -47,7 +47,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 
-use super::download::fetch;
+use super::download::{download_verified, is_verified};
 use crate::{RedactError, RedactedSpan, RedactionOutput, Redactor, SpanLabel};
 
 const ONNX_REDACTOR_NAME: &str = "v45_phase5_pruned";
@@ -145,13 +145,8 @@ impl OnnxConfig {
     ];
 
     /// Download the model + tokenizer + config from HuggingFace into
-    /// [`Self::model_dir`] if not already present. Idempotent.
-    ///
-    /// SHA-256 verification: when [`Self::FILES`] sha values are real
-    /// (post-upload), corrupt downloads are detected and re-attempted.
-    /// While the SHAs are placeholders, verification is skipped — the
-    /// caller MUST ship the model in the installer or accept that any
-    /// HTTP-200 response replaces the expected file.
+    /// [`Self::model_dir`], except the files already there with the expected
+    /// checksum.
     pub async fn ensure_model_present(&self) -> Result<(), RedactError> {
         tokio::fs::create_dir_all(&self.model_dir)
             .await
@@ -161,78 +156,16 @@ impl OnnxConfig {
 
         for (filename, expected_sha) in Self::FILES {
             let target = self.model_dir.join(filename);
-            if target.exists() {
-                // Skip SHA check while placeholders are in place. Once
-                // the HF upload lands and SHAs are real, this becomes
-                // a real integrity check.
-                if !expected_sha.starts_with("REPLACE_") && !sha256_matches(&target, expected_sha)?
-                {
-                    tracing::warn!(
-                        "{ONNX_REDACTOR_NAME} {filename} sha256 mismatch, re-downloading"
-                    );
-                } else {
-                    continue;
-                }
+            if is_verified(&target, expected_sha)? {
+                continue;
             }
-
             let url = format!("{}/{}", Self::HF_REPO_BASE, filename);
-            let tmp = target.with_extension(format!(
-                "{}.partial",
-                target
-                    .extension()
-                    .and_then(|s| s.to_str())
-                    .unwrap_or("download")
-            ));
             tracing::info!("downloading {} -> {}", url, target.display());
-
-            let bytes = fetch(&url)
-                .await
-                .map_err(|e| RedactError::Runtime(format!("GET {url}: {e}")))?;
-            if let Err(e) = tokio::fs::write(&tmp, &bytes).await {
-                // On a full disk the partial file would keep the disk full.
-                let _ = tokio::fs::remove_file(&tmp).await;
-                return Err(RedactError::Runtime(format!(
-                    "write {}: {e}",
-                    tmp.display()
-                )));
-            }
-
-            if !expected_sha.starts_with("REPLACE_") && !sha256_matches(&tmp, expected_sha)? {
-                let _ = tokio::fs::remove_file(&tmp).await;
-                return Err(RedactError::Runtime(format!(
-                    "{filename} sha256 mismatch after download from {url}"
-                )));
-            }
-
-            tokio::fs::rename(&tmp, &target).await.map_err(|e| {
-                RedactError::Runtime(format!(
-                    "rename {} -> {}: {e}",
-                    tmp.display(),
-                    target.display()
-                ))
-            })?;
+            download_verified(&url, expected_sha, &target).await?;
         }
 
         Ok(())
     }
-}
-
-fn sha256_matches(path: &std::path::Path, expected: &str) -> Result<bool, RedactError> {
-    use sha2::{Digest, Sha256};
-    let bytes = std::fs::read(path)
-        .map_err(|e| RedactError::Runtime(format!("read {}: {e}", path.display())))?;
-    let mut h = Sha256::new();
-    h.update(&bytes);
-    let got = hex_encode(&h.finalize());
-    Ok(got.eq_ignore_ascii_case(expected))
-}
-
-fn hex_encode(bytes: &[u8]) -> String {
-    let mut s = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        s.push_str(&format!("{:02x}", b));
-    }
-    s
 }
 
 /// Map `"private_person"` → [`SpanLabel::Person`], etc. Unknown labels

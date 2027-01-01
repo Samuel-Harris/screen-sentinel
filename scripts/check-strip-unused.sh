@@ -61,6 +61,11 @@ scan "audio-capture API" --include='*.rs' --include='*.swift' --include='*.m' "$
 outbound='posthog\.init\(|PostHogProvider|Sentry\.init\(|gstatic\.com|google\.com/s2/favicons|fonts\.googleapis\.com|screenpipe@latest'
 scan "outbound call" --exclude-dir=__tests__ --exclude='*.test.ts' --exclude='*.test.tsx' "$outbound" "$app/app" "$app/components" "$app/lib"
 
+# Rust code can post to a telemetry host with a plain HTTP client, which no
+# crate name shows. The redactor is skipped because it matches these hosts to
+# hide keys for them.
+scan "telemetry host" --exclude-dir=screenpipe-redact --include='*.rs' --include='*.swift' 'posthog\.com|sentry\.io' crates "$app/src-tauri"
+
 if [ "$fails" -eq 0 ]; then echo "PASS strip-unused"; exit 0; fi
 echo "$fails violation(s)"
 exit 1

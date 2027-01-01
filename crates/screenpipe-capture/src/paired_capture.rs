@@ -28,6 +28,8 @@ use std::time::Instant;
 use tokio::sync::Semaphore;
 use tracing::{debug, warn};
 
+use crate::redact::{redact_ocr, redact_tree_nodes};
+
 /// Strip gutter-line-number runs from OCR output.
 ///
 /// Obsidian and other code/markdown editors render a line-number gutter that
@@ -68,6 +70,9 @@ pub struct CaptureContext<'a> {
     pub document_path: Option<&'a str>,
     pub focused: bool,
     pub capture_trigger: &'a str,
+    /// Redact the accessibility text, the accessibility tree and the OCR
+    /// output before they are stored or returned. Window titles and page
+    /// addresses are not covered.
     pub use_pii_removal: bool,
     /// Languages for OCR recognition.
     pub languages: Vec<screenpipe_core::Language>,
@@ -86,7 +91,8 @@ pub struct PairedCaptureResult {
     pub frame_id: i64,
     /// Path to the JPEG snapshot on disk
     pub snapshot_path: String,
-    /// Accessibility text (if available)
+    /// The text stored for the frame, from the accessibility tree or OCR.
+    /// Redacted when [`CaptureContext::use_pii_removal`] is on.
     pub accessibility_text: Option<String>,
     /// How text was extracted: "accessibility", "ocr", or None
     pub text_source: Option<String>,
@@ -217,7 +223,11 @@ pub async fn paired_capture(
     } else {
         match tree_snapshot {
             Some(snap) if !snap.text_content.is_empty() => {
-                let json = serde_json::to_string(&snap.nodes).ok();
+                let json = if ctx.use_pii_removal {
+                    serde_json::to_string(&redact_tree_nodes(&snap.nodes)).ok()
+                } else {
+                    serde_json::to_string(&snap.nodes).ok()
+                };
                 (
                     Some(snap.text_content.clone()),
                     json,
@@ -269,22 +279,17 @@ pub async fn paired_capture(
     } else {
         final_text.map(|t| t.to_string())
     };
-    let sanitized_ocr_text = if ctx.use_pii_removal && !ocr_text.is_empty() {
-        remove_pii(&ocr_text)
+    let (ocr_text, ocr_text_json) = if ctx.use_pii_removal {
+        redact_ocr(&ocr_text, &ocr_text_json)
     } else {
-        ocr_text.clone()
-    };
-    let sanitized_ocr_json = if ctx.use_pii_removal && !ocr_text.is_empty() {
-        sanitize_ocr_text_json(&ocr_text_json)
-    } else {
-        ocr_text_json.clone()
+        (ocr_text, ocr_text_json)
     };
 
     // Insert snapshot frame + OCR text positions in a single transaction.
-    let ocr_data = if !sanitized_ocr_text.is_empty() {
+    let ocr_data = if !ocr_text.is_empty() {
         Some((
-            sanitized_ocr_text.as_str(),
-            sanitized_ocr_json.as_str(),
+            ocr_text.as_str(),
+            ocr_text_json.as_str(),
             ocr_engine.as_str(),
         ))
     } else {
@@ -322,7 +327,7 @@ pub async fn paired_capture(
     Ok(PairedCaptureResult {
         frame_id,
         snapshot_path: snapshot_path_str,
-        accessibility_text,
+        accessibility_text: sanitized_text,
         text_source: text_source.map(String::from),
         capture_trigger: ctx.capture_trigger.to_string(),
         captured_at: ctx.captured_at,
@@ -556,29 +561,12 @@ fn a11y_content_is_thin(
     false
 }
 
-/// Sanitize PII from OCR text_json (a JSON string of bounding-box entries).
-/// Parses the JSON array, applies `remove_pii` to each "text" field,
-/// and serializes back. Returns the original string on parse failure.
-fn sanitize_ocr_text_json(text_json: &str) -> String {
-    let Ok(entries) =
-        serde_json::from_str::<Vec<std::collections::HashMap<String, String>>>(text_json)
-    else {
-        return text_json.to_string();
-    };
-    let sanitized = screenpipe_core::pii_removal::remove_pii_from_text_json(&entries);
-    serde_json::to_string(&sanitized).unwrap_or_else(|_| text_json.to_string())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-    use image::{DynamicImage, RgbImage};
+    use crate::test_support::{make_snap, test_image};
     use screenpipe_a11y::tree::AccessibilityTreeNode;
     use tempfile::TempDir;
-
-    fn test_image() -> Arc<DynamicImage> {
-        Arc::new(DynamicImage::ImageRgb8(RgbImage::new(100, 100)))
-    }
 
     fn assert_no_ocr_engine(result: Result<PairedCaptureResult>) {
         let error = result.unwrap_err();
@@ -758,51 +746,6 @@ mod tests {
     }
 
     #[test]
-    fn test_sanitize_ocr_text_json_removes_emails() {
-        let json = r#"[{"text":"contact louis@screenpi.pe for info","x":"10","y":"20"}]"#;
-        let result = sanitize_ocr_text_json(json);
-        assert!(
-            !result.contains("louis@screenpi.pe"),
-            "email should be redacted"
-        );
-        assert!(
-            result.contains("[EMAIL]"),
-            "email should be replaced with [EMAIL]"
-        );
-    }
-
-    #[test]
-    fn test_sanitize_ocr_text_json_preserves_non_pii() {
-        let json = r#"[{"text":"hello world","x":"10","y":"20"}]"#;
-        let result = sanitize_ocr_text_json(json);
-        assert!(result.contains("hello world"));
-    }
-
-    #[test]
-    fn test_sanitize_ocr_text_json_invalid_json_passthrough() {
-        let bad_json = "not json at all";
-        let result = sanitize_ocr_text_json(bad_json);
-        assert_eq!(
-            result, bad_json,
-            "invalid JSON should pass through unchanged"
-        );
-    }
-
-    #[test]
-    fn test_sanitize_ocr_text_json_multiple_entries() {
-        let json = r#"[{"text":"user@example.com","x":"0","y":"0"},{"text":"safe text","x":"1","y":"1"},{"text":"key: sk-1234567890abcdef1234567890abcdef","x":"2","y":"2"}]"#;
-        let result = sanitize_ocr_text_json(json);
-        assert!(
-            !result.contains("user@example.com"),
-            "email should be redacted"
-        );
-        assert!(
-            result.contains("safe text"),
-            "non-PII text should be preserved"
-        );
-    }
-
-    #[test]
     fn test_pii_removal_on_text() {
         // Verify remove_pii works on plain text with emails
         let text = "Contact louis@screenpi.pe or louis.beaumont@gmail.com for support";
@@ -831,39 +774,7 @@ mod tests {
         );
     }
 
-    #[test]
-    fn test_pii_removal_disabled() {
-        // When use_pii_removal is false, text should pass through unchanged
-        let text = "louis@screenpi.pe";
-        let sanitized_text: Option<String> = Some(text).map(|t| t.to_string());
-        assert_eq!(sanitized_text.as_deref(), Some("louis@screenpi.pe"));
-    }
-
     // --- a11y_content_is_thin tests ---
-
-    fn make_snap(nodes: Vec<AccessibilityTreeNode>) -> TreeSnapshot {
-        let text = nodes
-            .iter()
-            .map(|n| n.text.as_str())
-            .collect::<Vec<_>>()
-            .join("\n");
-        TreeSnapshot {
-            app_name: "Test".to_string(),
-            window_name: "Test Window".to_string(),
-            text_content: text,
-            nodes,
-            browser_url: None,
-            document_path: None,
-            timestamp: Utc::now(),
-            node_count: 0,
-            walk_duration: std::time::Duration::from_millis(1),
-            content_hash: 0,
-            simhash: 0,
-            truncated: false,
-            truncation_reason: screenpipe_a11y::tree::TruncationReason::None,
-            max_depth_reached: 0,
-        }
-    }
 
     #[test]
     fn test_thin_known_canvas_app_google_docs() {

@@ -181,7 +181,7 @@ screenpipe is an open source application (MIT license) that continuously capture
 | macOS (Apple Silicon) | ✅ Full support | Native .dmg installer |
 | macOS (Intel) | ✅ Full support | Native .dmg installer |
 | Windows 10/11 | ✅ Full support | Native .exe installer |
-| Linux | ✅ Supported | Build from source |
+| Linux | Local API only, no screen recording | Build from source |
 
 Minimum requirements: 8 GB RAM recommended. ~5–10 GB disk space per month. CPU usage typically 5–10% on modern hardware thanks to event-driven capture.
 
@@ -254,7 +254,7 @@ On supported Macs, screenpipe uses Apple Intelligence for on-device AI processin
 | Feature | screenpipe | Rewind / Limitless | Microsoft Recall | Granola |
 |---------|-----------|-------------------|-----------------|---------|
 | Open source | ✅ MIT license | ❌ | ❌ | ❌ |
-| Platforms | macOS, Windows, Linux | macOS, Windows | Windows only | macOS only |
+| Platforms | macOS, Windows | macOS, Windows | Windows only | macOS only |
 | Data storage | 100% local | Cloud required | Local (Windows) | Cloud |
 | Multi-monitor | ✅ All monitors | ❌ Active window only | ✅ | ❌ Meetings only |
 | Audio transcription | ✅ Local Whisper | ✅ | ❌ | ✅ Cloud |
@@ -354,7 +354,7 @@ Yes. screenpipe runs as an MCP server, allowing Claude Desktop, Cursor, and othe
 Yes. screenpipe captures all connected monitors simultaneously.
 
 **How does text extraction work?**
-screenpipe primarily uses the OS accessibility tree to get structured text (buttons, labels, text fields) — this is faster and more accurate than OCR. When accessibility data isn't available (remote desktops, games, some Linux apps), it falls back to OCR: Apple Vision on macOS, Windows native OCR, or Tesseract on Linux.
+screenpipe primarily uses the OS accessibility tree to get structured text (buttons, labels, text fields) — this is faster and more accurate than OCR. When accessibility data isn't available (remote desktops, games), it falls back to OCR: Apple Vision on macOS or Windows native OCR.
 
 **Can I deploy screenpipe to my team?**
 Yes. Screenpipe Teams provides central config management, shared AI pipes, and per-pipe data permissions. Admins control what gets captured and what AI can access — employees' actual data never leaves their devices. See [screenpi.pe/team](https://screenpi.pe/team).

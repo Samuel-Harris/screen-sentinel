@@ -196,6 +196,11 @@ pub fn perform_ocr_apple(
                     }
 
                     overall_confidence += confidence;
+                    // Without a separator, the end of one line and the start of the
+                    // next become one word, which search and redaction then miss.
+                    if !ocr_text.is_empty() {
+                        ocr_text.push('\n');
+                    }
                     ocr_text.push_str(&s);
 
                     // Apple Vision groups multiple words/lines into one observation. Tokenize
@@ -241,9 +246,6 @@ pub fn perform_ocr_apple(
                         // Convert to top-left origin (same as other OCR engines)
                         let top = 1.0 - y_vision - height;
 
-                        // Stay on level "0" (Apple Native, flat) so frames hit the
-                        // bulk fast-path in insert_ocr_elements; level 5 would route
-                        // every word through its per-row hierarchical path.
                         ocr_results_vec.push(serde_json::json!({
                             "level": "0",
                             "page_num": "0",

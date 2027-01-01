@@ -116,7 +116,7 @@ this FAQ is organized around the questions people ask support most often: what t
 <Expandable title="does screenpipe work on Linux?">
   the screenpipe CLI runs on Linux (Ubuntu, Debian, Fedora, Arch). the desktop app has partial Linux support and is best on X11; Wayland support varies by compositor.
 
-  on Ubuntu: `sudo apt install tesseract-ocr libxcb1` before running the binary. server / headless installs are supported for capture and the local API.
+  on Ubuntu: `sudo apt install libxcb1` before running the binary. screen recording needs an OCR engine, and there is none for Linux, so only the local API works there.
 </Expandable>
 
 <Expandable title="does screenpipe support multiple monitors and external displays?">
@@ -320,7 +320,7 @@ this FAQ is organized around the questions people ask support most often: what t
 <Expandable title="how do I start screenpipe automatically at login?">
   the desktop app adds itself as a login item the first time you launch it. you can confirm or remove it in **System Settings → General → Login Items** on macOS, or **Task Manager → Startup apps** on Windows.
 
-  for the CLI, set up a launchd plist on macOS, a systemd user service on Linux, or a Task Scheduler job on Windows that runs `npx screenpipe@latest record` at login.
+  for the CLI, set up a launchd plist on macOS or a Task Scheduler job on Windows that runs `npx screenpipe@latest record` at login.
 </Expandable>
 
 ## pipes and custom automations

@@ -24,6 +24,12 @@ mod tests {
     }
 
     async fn setup_test_app() -> (Router, Arc<DatabaseManager>) {
+        setup_test_app_with_redaction(false).await
+    }
+
+    async fn setup_test_app_with_redaction(
+        use_pii_removal: bool,
+    ) -> (Router, Arc<DatabaseManager>) {
         let unique_suffix = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map(|duration| duration.as_nanos())
@@ -44,7 +50,7 @@ mod tests {
             SocketAddr::from(([127, 0, 0, 1], 23948)),
             screenpipe_dir,
             false,
-            false, // use_pii_removal
+            use_pii_removal,
             "balanced".to_string(),
         );
 
@@ -121,27 +127,39 @@ mod tests {
 
     async fn run_ocr_on_snapshot(image: &str) -> (StatusCode, serde_json::Value) {
         let (app, db) = setup_test_app().await;
-        let frame_id = db
-            .insert_snapshot_frame_with_ocr(
-                "monitor_1",
-                Utc::now(),
-                image,
-                None,
-                None,
-                None,
-                None,
-                true,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-                None,
-            )
-            .await
-            .unwrap();
+        run_ocr_in(app, &db, image).await
+    }
+
+    /// A frame without an OCR row, as one with accessibility text is stored.
+    async fn insert_snapshot(db: &DatabaseManager, image: &str) -> i64 {
+        db.insert_snapshot_frame_with_ocr(
+            "monitor_1",
+            Utc::now(),
+            image,
+            None,
+            None,
+            None,
+            None,
+            true,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await
+        .unwrap()
+    }
+
+    async fn run_ocr_in(
+        app: Router,
+        db: &DatabaseManager,
+        image: &str,
+    ) -> (StatusCode, serde_json::Value) {
+        let frame_id = insert_snapshot(db, image).await;
 
         let response = app
             .oneshot(
@@ -174,6 +192,195 @@ mod tests {
             let error = body["error"].as_str().unwrap();
             assert!(error.contains("no OCR engine is available"), "{error}");
         }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_stores_and_returns_redacted_text() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        );
+        for (use_pii_removal, shown, hidden) in [
+            (true, "[EMAIL]", Some("example.com")),
+            (false, "user@example.com", None),
+        ] {
+            let (app, db) = setup_test_app_with_redaction(use_pii_removal).await;
+            let (status, body) = run_ocr_in(app, &db, image).await;
+            assert_eq!(status, StatusCode::OK, "{body}");
+
+            let ocr_row = db
+                .execute_raw_sql("SELECT text, text_json FROM ocr_text LIMIT 1")
+                .await
+                .unwrap();
+            let frame = db
+                .execute_raw_sql("SELECT full_text FROM frames LIMIT 1")
+                .await
+                .unwrap();
+            for (place, value) in [
+                ("response", body),
+                ("text", ocr_row[0]["text"].clone()),
+                ("text_json", ocr_row[0]["text_json"].clone()),
+                ("full_text", frame[0]["full_text"].clone()),
+            ] {
+                let value = value.to_string();
+                assert!(value.contains(shown), "{place}: {value}");
+                if let Some(hidden) = hidden {
+                    assert!(!value.contains(hidden), "{place}: {value}");
+                }
+            }
+        }
+    }
+
+    /// A number that ends one line must not run into the word that starts the
+    /// next, where the pattern for it no longer matches.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn on_demand_ocr_redacts_a_number_at_the_end_of_a_line() {
+        let image = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/number_at_line_end.png"
+        );
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let (status, body) = run_ocr_in(app, &db, image).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+
+        for query in [
+            "SELECT text FROM ocr_text",
+            "SELECT full_text AS text FROM frames",
+        ] {
+            let rows = db.execute_raw_sql(query).await.unwrap();
+            let text = rows[0]["text"].as_str().unwrap();
+            assert!(!text.contains("123-45-6789"), "{query}: {text:?}");
+            assert!(text.contains("[SSN]"), "{query}: {text:?}");
+            assert!(text.contains("Name"), "{query}: {text:?}");
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_picture_served_redacted_hides_an_address_near_its_top() {
+        let address = image::open(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        ))
+        .unwrap();
+        // Tall enough that a cover at the same distance from the bottom misses
+        // the address.
+        let mut picture = image::RgbaImage::from_pixel(640, 640, image::Rgba([255; 4]));
+        image::imageops::overlay(&mut picture, &address, 0, 0);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("frame.png");
+        picture.save(&path).unwrap();
+
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let (status, body) = run_ocr_in(app.clone(), &db, path.to_str().unwrap()).await;
+        assert_eq!(status, StatusCode::OK, "{body}");
+        let frames = db.execute_raw_sql("SELECT id FROM frames").await.unwrap();
+
+        let response = app
+            .oneshot(
+                Request::builder()
+                    .uri(format!("/frames/{}?redact_pii=true", frames[0]["id"]))
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        assert_eq!(response.headers()["x-pii-redacted"], "true");
+        let served = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+        let served = image::load_from_memory(&served).unwrap();
+        let (text, _, _) = screenpipe_screen::perform_ocr_apple(&served, &[]).unwrap();
+        assert!(text.contains("Contact"), "{text:?}");
+        assert!(!text.contains("user"), "{text:?}");
+        assert!(!text.contains("example"), "{text:?}");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_picture_is_never_served_uncovered_when_redaction_is_asked_for() {
+        let dir = tempfile::tempdir().unwrap();
+        let unreadable = dir.path().join("frame.png");
+        std::fs::write(&unreadable, "not a picture").unwrap();
+        let address = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tests/fixtures/email_address.png"
+        );
+        for (image, stored_boxes, status, redacted) in [
+            (address, None, StatusCode::OK, Some("true")),
+            (
+                address,
+                Some("not json"),
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+            ),
+            (
+                unreadable.to_str().unwrap(),
+                None,
+                StatusCode::INTERNAL_SERVER_ERROR,
+                None,
+            ),
+        ] {
+            let (app, db) = setup_test_app_with_redaction(true).await;
+            let frame_id = insert_snapshot(&db, image).await;
+            if let Some(boxes) = stored_boxes {
+                db.insert_ocr_text(frame_id, "text", boxes, Arc::new(OcrEngine::AppleNative))
+                    .await
+                    .unwrap();
+            }
+            let response = get_redacted_picture(app, frame_id).await;
+            assert_eq!(response.status(), status, "{image} {stored_boxes:?}");
+            let header = response.headers().get("x-pii-redacted");
+            assert_eq!(
+                header.map(|v| v.to_str().unwrap()),
+                redacted,
+                "{image} {stored_boxes:?}"
+            );
+        }
+    }
+
+    async fn get_redacted_picture(app: Router, frame_id: i64) -> axum::response::Response {
+        app.oneshot(
+            Request::builder()
+                .uri(format!("/frames/{frame_id}?redact_pii=true"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap()
+    }
+
+    /// A pipe stands in for the picture file, so the test decides how long the
+    /// request takes.
+    #[cfg(target_os = "macos")]
+    #[tokio::test]
+    async fn a_redacted_picture_may_take_longer_than_a_plain_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let pipe = dir.path().join("frame.png");
+        let made = std::process::Command::new("mkfifo")
+            .arg(&pipe)
+            .status()
+            .unwrap();
+        assert!(made.success());
+
+        let (app, db) = setup_test_app_with_redaction(true).await;
+        let frame_id = insert_snapshot(&db, pipe.to_str().unwrap()).await;
+        let writer = std::thread::spawn(move || {
+            // The route opens the file once to see that it is there.
+            drop(std::fs::OpenOptions::new().write(true).open(&pipe).unwrap());
+            std::thread::sleep(std::time::Duration::from_secs(6));
+            let picture = concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/tests/fixtures/email_address.png"
+            );
+            std::fs::write(&pipe, std::fs::read(picture).unwrap()).unwrap();
+        });
+
+        let response = get_redacted_picture(app, frame_id).await;
+        // Before the assertion, or a failure leaves the reader waiting.
+        writer.join().unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
     }
 
     /// Apple Vision refuses an image this small, and reads a blank one.
