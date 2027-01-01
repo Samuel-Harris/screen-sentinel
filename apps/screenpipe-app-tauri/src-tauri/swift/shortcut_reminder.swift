@@ -6,7 +6,7 @@ import Foundation
 import AppKit
 import SwiftUI
 
-// MARK: - Callback for actions (close, open window, toggle meeting)
+// MARK: - Callback for actions (close, open window)
 public typealias ShortcutActionCallback = @convention(c) (UnsafePointer<CChar>) -> Void
 private var gShortcutCallback: ShortcutActionCallback?
 
@@ -15,21 +15,11 @@ public func shortcutSetActionCallback(_ cb: @escaping ShortcutActionCallback) {
     gShortcutCallback = cb
 }
 
-@_cdecl("shortcut_set_meeting_active")
-public func shortcutSetMeetingActive(_ active: Int32) {
-    if #available(macOS 13.0, *) {
-        ShortcutReminderController.shared.setMeetingActive(active != 0)
-    }
-}
-
 // MARK: - Metrics data pushed from Rust
 
 struct OverlayMetrics {
-    var audioActive: Bool = false
-    var speechRatio: Double = 0
     var screenActive: Bool = false
     var captureFps: Double = 0
-    var meetingActive: Bool = false
 }
 
 // MARK: - Font helper (same as notification panel)
@@ -49,18 +39,13 @@ private enum Brand {
     }
 }
 
-// MARK: - Audio Equalizer (native Canvas reimplementation)
+// MARK: - Animation driver
 
-/// Shared animation driver with LERP state for smooth equalizer bars.
 /// Uses NSTimer on .common RunLoop mode — fires in non-key panels.
 @available(macOS 13.0, *)
 class AnimationTick: ObservableObject {
     static let shared = AnimationTick()
     @Published var value: Double = 0
-
-    // LERP state for equalizer bars (same as webview LERP_FACTOR = 0.12)
-    var currentHeights: [Double] = Array(repeating: 1, count: 8)
-    var targetHeights: [Double] = Array(repeating: 1, count: 8)
 
     private var timer: Timer?
 
@@ -69,12 +54,6 @@ class AnimationTick: ObservableObject {
         timer = Timer.scheduledTimer(withTimeInterval: 1.0/60, repeats: true) { [weak self] _ in
             guard let self = self else { return }
             self.value += 1.0/60
-            // LERP bar heights toward targets each frame
-            for i in 0..<self.currentHeights.count {
-                self.currentHeights[i] += (self.targetHeights[i] - self.currentHeights[i]) * 0.12
-            }
-            // Publish change to trigger Canvas redraw
-            self.objectWillChange.send()
         }
         RunLoop.main.add(timer!, forMode: .common)
     }
@@ -82,45 +61,6 @@ class AnimationTick: ObservableObject {
     func stop() {
         timer?.invalidate()
         timer = nil
-    }
-}
-
-@available(macOS 13.0, *)
-struct AudioEqualizerView: View {
-    let active: Bool
-    let speechRatio: Double
-    @ObservedObject private var anim = AnimationTick.shared
-
-    private let barCount = 8
-    private let barOffsets: [Double] = [0.6, 1.0, 0.75, 0.9, 0.65, 0.95, 0.8, 0.7]
-
-    var body: some View {
-        Canvas { context, size in
-            let tick = anim.value
-            let maxH = size.height - 2
-
-            // Update targets (same as webview: baseH * offset)
-            let baseH = active ? speechRatio * maxH : 1
-            for i in 0..<barCount {
-                anim.targetHeights[i] = max(1, baseH * barOffsets[i])
-            }
-
-            let spacing = size.width / Double(barCount)
-            for i in 0..<barCount {
-                var jitter: Double = 0
-                if active && speechRatio > 0.01 {
-                    jitter = sin(tick * Double(2 + i) * 3) * speechRatio * 1.5
-                }
-                let h = max(1, min(maxH, anim.currentHeights[i] + jitter))
-                let x = spacing * Double(i) + (spacing - 2.0) / 2.0
-                let y = size.height - 1 - h
-                context.fill(
-                    Path(CGRect(x: x, y: y, width: 2, height: h)),
-                    with: .color(.white.opacity(0.6))
-                )
-            }
-        }
-        .drawingGroup()
     }
 }
 
@@ -167,7 +107,6 @@ struct ScreenMatrixView: View {
 }
 
 // MARK: - Main shortcut reminder view
-// Concept #4: Audio-reactive pill that expands on hover
 
 // Base sizes — multiplied by gOverlayScale at panel creation
 private let kBaseCollapsedW: CGFloat = 62
@@ -179,7 +118,6 @@ private let kAnimDur: Double = 0.2
 @available(macOS 13.0, *)
 struct ShortcutReminderView: View {
     let overlayShortcut: String
-    let chatShortcut: String
     let searchShortcut: String
     let metrics: OverlayMetrics
     let scale: CGFloat
@@ -212,9 +150,9 @@ struct ShortcutReminderView: View {
     }
 
     // MARK: - Collapsed pill
-    // Three zones, so the only thing that expands on hover is the middle
-    // (equalizer + screen matrix). The app icon opens the timeline; the
-    // phone toggles the meeting. Both stay put under the cursor.
+    // Two zones, so the only thing that expands on hover is the right side
+    // (the screen matrix). The app icon opens the timeline and
+    // stays put under the cursor.
     private var collapsedView: some View {
         HStack(spacing: 0) {
             CollapsedAppIconButton(
@@ -223,26 +161,16 @@ struct ShortcutReminderView: View {
             )
             .padding(.leading, s(5))
 
-            HStack(spacing: s(3)) {
-                AudioEqualizerView(active: metrics.audioActive, speechRatio: metrics.speechRatio)
-                    .frame(width: s(18), height: s(12))
-                ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
-                    .frame(width: s(18), height: s(12))
-                    .clipShape(RoundedRectangle(cornerRadius: 1))
-            }
-            .padding(.horizontal, s(3))
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering { isExpanded = true }
-            }
-
-            CollapsedPhoneButton(
-                isActive: metrics.meetingActive,
-                scale: scale,
-                action: { onAction("toggle_meeting") }
-            )
-            .padding(.trailing, s(5))
+            ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
+                .frame(width: s(18), height: s(12))
+                .clipShape(RoundedRectangle(cornerRadius: 1))
+                .padding(.horizontal, s(3))
+                .frame(maxHeight: .infinity)
+                .contentShape(Rectangle())
+                .onHover { hovering in
+                    if hovering { isExpanded = true }
+                }
+                .padding(.trailing, s(2))
         }
         .frame(height: kBaseCollapsedH * scale)
         .background(Capsule().fill(Color.black.opacity(0.75)))
@@ -256,29 +184,19 @@ struct ShortcutReminderView: View {
                 onAction("open_timeline")
             }
             Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
-            ShortcutCellButton(icon: "bubble.left", label: chatShortcut, colW: nil, edge: nil, scale: scale) {
-                onAction("open_chat")
-            }
-            Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
             ShortcutCellButton(icon: "magnifyingglass", label: searchShortcut, colW: nil, edge: nil, scale: scale) {
                 onAction("open_search")
             }
 
             Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
 
-            AudioEqualizerView(active: metrics.audioActive, speechRatio: metrics.speechRatio)
-                .frame(width: s(24), height: s(12))
-                .padding(.horizontal, s(3))
-
             ScreenMatrixView(active: metrics.screenActive, captureFps: metrics.captureFps)
                 .frame(width: s(24), height: s(12))
+                .padding(.leading, s(3))
                 .padding(.trailing, s(2))
 
             Rectangle().fill(.white.opacity(0.15)).frame(width: 0.5)
 
-            HoverIconButton(icon: "phone.fill", isActive: metrics.meetingActive, edge: nil, scale: scale) {
-                onAction("toggle_meeting")
-            }
             HoverIconButton(icon: "xmark", isActive: false, edge: .trailing, scale: scale) {
                 onAction("close")
             }
@@ -325,7 +243,7 @@ struct ShortcutCellButton: View {
 }
 
 // App icon button shown in the collapsed pill. Click opens the timeline;
-// hovering it does NOT expand the bar — same rationale as the phone button.
+// hovering it does NOT expand the bar.
 @available(macOS 13.0, *)
 struct CollapsedAppIconButton: View {
     let scale: CGFloat
@@ -342,41 +260,6 @@ struct CollapsedAppIconButton: View {
                         .opacity(hovered ? 1.0 : 0.85)
                 }
             }
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .onHover { h in hovered = h }
-    }
-}
-
-// Phone button shown in the collapsed pill. Same look as the bare icon it
-// replaces, plus a subtle hover halo so the click target is discoverable.
-// Crucially: no .onHover wired to isExpanded — clicking it toggles the
-// meeting without forcing the user through the expanded layout.
-@available(macOS 13.0, *)
-struct CollapsedPhoneButton: View {
-    let isActive: Bool
-    let scale: CGFloat
-    let action: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        Button(action: action) {
-            ZStack {
-                Image(systemName: "phone.fill")
-                    .font(.system(size: 6 * scale))
-                    .foregroundColor(
-                        isActive ? .white :
-                            (hovered ? .white.opacity(0.6) : .white.opacity(0.2))
-                    )
-                if isActive {
-                    Circle().fill(.white)
-                        .frame(width: 4 * scale, height: 4 * scale)
-                        .offset(x: 5 * scale, y: -5 * scale)
-                }
-            }
-            .frame(width: 14 * scale)
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
         }
@@ -438,19 +321,15 @@ class ShortcutReminderController: NSObject {
     private var trackingView: ReminderTrackingView?
 
     private var overlayShortcut = "⌘⌃S"
-    private var chatShortcut = "⌘⌃L"
     private var searchShortcut = "⌘⌃K"
     private var metrics = OverlayMetrics()
     @Published var isExpanded = false
     private var wsTask: URLSessionWebSocketTask?
     private var wsRetryTimer: Timer?
-    private var meetingWsTask: URLSessionWebSocketTask?
-    private var meetingWsRetryTimer: Timer?
     private var prevFramesCaptured: Int?
     private var prevOcrCompleted: Int?
     /// Set from Rust `show_shortcut_reminder` when API auth is enabled (includes ?token=).
     private var metricsWsUrl = "ws://127.0.0.1:3030/ws/metrics"
-    private var eventsWsUrl = "ws://127.0.0.1:3030/ws/meeting-status"
 
     func show(shortcuts: String?) {
         DispatchQueue.main.async { [self] in
@@ -470,14 +349,12 @@ class ShortcutReminderController: NSObject {
             panel?.orderFrontRegardless()
             AnimationTick.shared.start()
             connectWebSocket()
-            connectMeetingEventsWebSocket()
         }
     }
 
     func hide() {
         AnimationTick.shared.stop()
         disconnectWebSocket()
-        disconnectMeetingEventsWebSocket()
         DispatchQueue.main.async { [self] in
             panel?.orderOut(nil)
         }
@@ -526,10 +403,8 @@ class ShortcutReminderController: NSObject {
         guard let data = text.data(using: .utf8),
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
 
-        let audio = json["audio"] as? [String: Any]
         let vision = json["vision"] as? [String: Any]
 
-        let audioLevel = audio?["audio_level_rms"] as? Double ?? 0
         let curFrames = vision?["frames_captured"] as? Int ?? 0
         let curOcr = vision?["ocr_completed"] as? Int ?? 0
 
@@ -542,65 +417,9 @@ class ShortcutReminderController: NSObject {
         prevOcrCompleted = curOcr
 
         DispatchQueue.main.async { [self] in
-            self.metrics.audioActive = audioLevel > 0.001
-            self.metrics.speechRatio = min(1, audioLevel * 15)
             self.metrics.screenActive = deltaFrames > 0
             self.metrics.captureFps = Double(deltaFrames) / 0.5
             self.updateContent()
-        }
-    }
-
-    // MARK: - Meeting status events
-
-    private func connectMeetingEventsWebSocket() {
-        disconnectMeetingEventsWebSocket()
-        guard let url = URL(string: eventsWsUrl) else { return }
-        let session = URLSession(configuration: .default)
-        let task = session.webSocketTask(with: url)
-        self.meetingWsTask = task
-        task.resume()
-        receiveMeetingEvent()
-    }
-
-    private func disconnectMeetingEventsWebSocket() {
-        meetingWsRetryTimer?.invalidate()
-        meetingWsRetryTimer = nil
-        meetingWsTask?.cancel(with: .goingAway, reason: nil)
-        meetingWsTask = nil
-    }
-
-    private func receiveMeetingEvent() {
-        meetingWsTask?.receive { [weak self] result in
-            guard let self = self else { return }
-            switch result {
-            case .success(let message):
-                if case .string(let text) = message {
-                    self.processMeetingEventMessage(text)
-                }
-                self.receiveMeetingEvent()
-            case .failure:
-                DispatchQueue.main.async {
-                    self.meetingWsRetryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { [weak self] _ in
-                        self?.connectMeetingEventsWebSocket()
-                    }
-                }
-            }
-        }
-    }
-
-    private func processMeetingEventMessage(_ text: String) {
-        guard let data = text.data(using: .utf8),
-              let payload = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return }
-        let active = payload["active"] as? Bool ?? false
-        setMeetingActive(active)
-    }
-
-    func setMeetingActive(_ active: Bool) {
-        DispatchQueue.main.async { [self] in
-            if self.metrics.meetingActive != active {
-                self.metrics.meetingActive = active
-                self.updateContent()
-            }
         }
     }
 
@@ -609,11 +428,9 @@ class ShortcutReminderController: NSObject {
         guard let data = json.data(using: .utf8),
               let dict = try? JSONDecoder().decode([String: String].self, from: data) else { return }
         if let s = dict["overlay"] { overlayShortcut = prettifyShortcut(s) }
-        if let s = dict["chat"] { chatShortcut = prettifyShortcut(s) }
         if let s = dict["search"] { searchShortcut = prettifyShortcut(s) }
         if let s = dict["shortcutOverlaySize"] { setOverlayScale(s) }
         if let s = dict["metrics_ws_url"] { metricsWsUrl = s }
-        if let s = dict["events_ws_url"] { eventsWsUrl = s }
     }
 
     /// Convert "Super+Ctrl+S" → "⌘⌃S" for compact overlay display.
@@ -687,7 +504,6 @@ class ShortcutReminderController: NSObject {
         let controller = self
         let view = ShortcutReminderView(
             overlayShortcut: overlayShortcut,
-            chatShortcut: chatShortcut,
             searchShortcut: searchShortcut,
             metrics: metrics,
             scale: gOverlayScale,

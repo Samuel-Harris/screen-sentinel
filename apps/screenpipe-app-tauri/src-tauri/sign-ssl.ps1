@@ -38,11 +38,10 @@ if (-not $env:CODESIGNTOOL_PATH) {
 # Resolve $FilePath to an absolute path BEFORE the Push-Location below.
 #
 # Tauri's bundler invokes signCommand with what's sometimes a relative
-# filename — observed concretely on Windows ARM64 for the bun sidecar:
-#   `... sign-ssl.ps1 bun-aarch64-pc-windows-msvc.exe`
-# (no directory). Once we Push-Location into $env:CODESIGNTOOL_PATH, that
-# relative path resolves against the wrong directory and CodeSignTool
-# fails with "Invalid input file path".
+# filename with no directory, as seen on Windows ARM64. Once we
+# Push-Location into $env:CODESIGNTOOL_PATH, that relative path resolves
+# against the wrong directory and CodeSignTool fails with
+# "Invalid input file path".
 #
 # x86_64 happens not to hit this because Tauri passes absolute paths
 # for the binaries that surface there (different bundler code path
