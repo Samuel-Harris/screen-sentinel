@@ -5,9 +5,8 @@
 // Linker shim for `__builtin_bswap{16,32,64}` on Windows MSVC.
 //
 // Why this exists:
-//   `aws-lc-sys` (transitively pulled in by rustls 0.23 → reqwest →
-//   hyper-rustls → hf-hub) ships C source
-//   that calls the GCC/Clang intrinsics `__builtin_bswap{16,32,64}`.
+//   `aws-lc-sys` ships C source that calls the GCC/Clang intrinsics
+//   `__builtin_bswap{16,32,64}`.
 //   When that source is compiled with cl.exe (MSVC), the intrinsics
 //   are not recognized and the compiler leaves them as undefined
 //   external symbols. The MSVC linker then fails:
@@ -22,9 +21,7 @@
 //   bodies are trivial; modern MSVC inlines them. Once linked, the
 //   `aws-lc-sys` object files have something to resolve against.
 //
-// Why not fork the upstream crates instead:
-//   The same fix would need to land in two forks (hf-hub,
-//   audiopipe) plus a workspace-level reqwest feature swap.
+// Why not fork `aws-lc-sys` instead:
 //   This shim is a single static lib that survives any future
 //   aws-lc-sys version bump and is a no-op on every other platform.
 //

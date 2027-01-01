@@ -6,7 +6,7 @@
 name = "screenpipe-redact"
 version.workspace = true
 authors.workspace = true
-description = "Async PII redaction reconciliation pipeline (off the capture hot path) for screenpipe — covers OCR, accessibility, audio transcripts, clipboard. See issue #3185."
+description = "Async PII redaction reconciliation pipeline (off the capture hot path) for screenpipe — covers OCR, accessibility, typed text, clipboard. See issue #3185."
 repository.workspace = true
 license.workspace = true
 edition.workspace = true

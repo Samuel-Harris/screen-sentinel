@@ -64,9 +64,6 @@ pub struct RecordingConfig {
     pub disable_keyboard_capture: bool,
     pub languages: Vec<Language>,
 
-    // Cloud/auth
-    pub user_id: Option<String>,
-
     // Video
     /// Video quality preset controlling JPEG quality during frame extraction.
     /// Values: "low", "balanced", "high", "max". Default: "balanced".
@@ -176,7 +173,6 @@ impl RecordingConfig {
                 .filter(|s| s.as_str() != "default")
                 .filter_map(|s| s.parse().ok())
                 .collect(),
-            user_id: settings.effective_user_id().map(|s| s.to_string()),
             video_quality: settings.video_quality.clone(),
             use_chinese_mirror: settings.use_chinese_mirror,
             power_mode: settings.power_mode.clone(),

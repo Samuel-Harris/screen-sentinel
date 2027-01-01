@@ -1128,35 +1128,13 @@ impl SettingsStore {
         }
     }
 
-    /// Build a `RecordingSettings` from this settings store.
-    ///
-    /// Since RecordingSettings is now embedded via flatten, this is mostly a
-    /// clone with overrides for fields that need special handling (e.g. user_id
-    /// comes from the User auth object).
-    pub fn to_recording_settings(&self) -> screenpipe_config::RecordingSettings {
-        let mut settings = self.recording.clone();
-        // Override user_id with the Clerk JWT token from the auth user object.
-        // This token is used as the Bearer credential for screenpipe cloud,
-        // not as a database ID.
-        // Fallback to user.id if token is unavailable.
-        settings.user_id = self
-            .user
-            .token
-            .as_ref()
-            .filter(|t| !t.is_empty())
-            .or(self.user.id.as_ref().filter(|id| !id.is_empty()))
-            .cloned()
-            .unwrap_or_default();
-        settings
-    }
-
     /// Build a unified `RecordingConfig` from this settings store.
     pub fn to_recording_config(
         &self,
         data_dir: std::path::PathBuf,
     ) -> screenpipe_engine::RecordingConfig {
-        let settings = self.to_recording_settings();
-        let mut config = screenpipe_engine::RecordingConfig::from_settings(&settings, data_dir);
+        let settings = &self.recording;
+        let mut config = screenpipe_engine::RecordingConfig::from_settings(settings, data_dir);
         // Resolve the API auth key from the seeded cache. The cache is populated
         // asynchronously by `recording::spawn_screenpipe` via the shared helper
         // (`screenpipe_engine::auth_key::resolve_api_auth_key`) — which is the

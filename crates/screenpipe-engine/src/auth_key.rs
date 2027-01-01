@@ -197,14 +197,9 @@ fn read_legacy_auth_json() -> Option<String> {
 /// that doesn't match the running server's in-memory value when called from
 /// a sibling process.
 pub async fn find_api_auth_key() -> Option<String> {
-    if let Ok(k) = std::env::var("SCREENPIPE_API_KEY") {
-        if !k.is_empty() {
-            return Some(k);
-        }
-    }
     // The MCP server reads its key from SCREENPIPE_LOCAL_API_KEY, so one variable
     // configures both it and the CLI.
-    for var in ["SCREENPIPE_LOCAL_API_KEY", "SCREENPIPE_API_AUTH_KEY"] {
+    for var in ["SCREENPIPE_API_KEY", "SCREENPIPE_LOCAL_API_KEY"] {
         if let Ok(k) = std::env::var(var) {
             if !k.is_empty() {
                 return Some(k);
