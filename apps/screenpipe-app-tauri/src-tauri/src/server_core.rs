@@ -181,8 +181,8 @@ impl ServerCore {
         let power_manager = start_power_manager_with_pref(initial_power_pref);
 
         // --- Resource + sleep monitors (long-lived) ---
-        let resource_monitor = ResourceMonitor::new(false);
-        resource_monitor.start_monitoring(Duration::from_secs(30), None);
+        let resource_monitor = ResourceMonitor::new();
+        resource_monitor.start_monitoring(Duration::from_secs(30));
         start_sleep_monitor();
 
         // --- HTTP server ---
